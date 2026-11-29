@@ -52,7 +52,7 @@
     body.appendChild(el("div", { "class": "eq-card" }, [
       el("div", { "class": "eq-plat", text: p.platform }),
       el("div", { "class": "eq-item", text: p.item }),
-      el("div", { "class": "imp-note", text: "RM" + (+p.price || 0).toFixed(2) + " · for " + p["for"] + (p.boughtBy ? " · bought by " + p.boughtBy : "") + (p.ordered ? " · ordered " + p.ordered : "") })
+      el("div", { "class": "imp-note", text: "RM" + (+p.price || 0).toFixed(2) + " · for " + p["for"] + (p.boughtBy ? " · assisted by " + p.boughtBy : "") + (p.ordered ? " · ordered " + p.ordered : "") })
     ]));
     var from = el("input", { type: "date", id: "eqFrom", "class": "imp-input" }), to = el("input", { type: "date", id: "eqTo", "class": "imp-input" });
     var ord = el("input", { type: "date", id: "eqOrdered", "class": "imp-input", value: p.ordered || "" });

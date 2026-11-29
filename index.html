@@ -129,7 +129,7 @@
 <select class="filter-select" id="platformFilter" onchange="renderParcels()"><option value="">All Platforms</option></select>
 <select class="filter-select" id="categoryFilter" onchange="renderParcels()"><option value="">All Categories</option></select>
 <select class="filter-select" id="forFilter" onchange="renderParcels()"><option value="">For: everyone</option></select>
-<select class="filter-select" id="boughtFilter" onchange="renderParcels()"><option value="">Bought by: anyone</option></select>
+<select class="filter-select" id="boughtFilter" onchange="renderParcels()"><option value="">Assisted by: anyone</option></select>
 <select class="filter-select" id="sortFilter" onchange="setSort(this.value)" aria-label="Sort order"><option value="newest">Sort: newest first</option><option value="oldest">Sort: oldest first</option><option value="price">Sort: price, high to low</option><option value="eta">Sort: delivery date, soonest</option></select>
 </div>
 
@@ -545,7 +545,7 @@
 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apFor" value="Joel" style="accent-color:var(--accent);"> Joel</label>
 </div>
 </div>
-<div class="form-group"><label>Purchased by</label>
+<div class="form-group"><label>Assisted by <span style="font-weight:400;color:var(--text-muted)">(who helped order it)</span></label>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apBought" value="San" checked style="accent-color:var(--accent);"> San</label>
 <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apBought" value="KW Liang" style="accent-color:var(--accent);"> KW Liang</label>

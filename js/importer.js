@@ -333,7 +333,7 @@
         field("Category", select(P.CATEGORIES, d.category, function () { d.category = this.value; })),
         field("Status", select(P.STATUSES, d.status, function () { d.status = this.value; })),
         field("For", select(ParcelModel.FOR_OPTIONS, d["for"], function () { d["for"] = this.value; })),
-        field("Purchased by", select(ParcelModel.BOUGHT_OPTIONS, d.boughtBy, function () { d.boughtBy = this.value; })),
+        field("Assisted by", select(ParcelModel.BOUGHT_OPTIONS, d.boughtBy, function () { d.boughtBy = this.value; })),
         field("Ordered", el("input", { type: "date", value: d.ordered || "", onchange: function () { d.ordered = this.value; } })),
         field("Est. delivery from", el("input", { type: "date", value: d.expected || "", onchange: function () { d.expected = this.value; } })),
         field("Est. delivery to", el("input", { type: "date", value: d.expectedEnd || "", onchange: function () { d.expectedEnd = this.value; } })),

@@ -192,7 +192,7 @@ function normalizeCSVRow(row) {
     status: get(["Status"]).trim() || "Pending",
     remark: get(["Remark"]).trim(),
     for: get(["For"]).trim() || "San",
-    boughtBy: get(["Bought By", "BoughtBy", "Purchased By"]).trim(),
+    boughtBy: get(["Assisted By", "AssistedBy", "Bought By", "BoughtBy", "Purchased By"]).trim(),
     ordered: get(["Ordered", "Order Date"]).trim(),
     expected: get(["Expected", "Est Delivery From", "Promise Date"]).trim(),
     expectedEnd: get(["Expected To", "Est Delivery To"]).trim(),
@@ -226,7 +226,7 @@ function handleFileSelect(e) {
 
 function exportCSV() {
   if (parcels.length === 0) { showToast("No parcels to export", "warning"); return; }
-  var headers = ["#","Platform","Tracking","Category","Item Description","Qty","Price (RM)","Pickup Code","NUJ Cost","Status","Remark","For","Bought By","Ordered","Est Delivery From","Est Delivery To","Arrived","Delivered Date","Reorder Days"];
+  var headers = ["#","Platform","Tracking","Category","Item Description","Qty","Price (RM)","Pickup Code","NUJ Cost","Status","Remark","For","Assisted By","Ordered","Est Delivery From","Est Delivery To","Arrived","Delivered Date","Reorder Days"];
   function escape(s) { s = String(s || ""); if (s.indexOf(",") >= 0 || s.indexOf('"') >= 0 || s.indexOf("\n") >= 0) return '"' + s.replace(/"/g, '""') + '"'; return s; }
   var csv = headers.map(escape).join(",") + "\n";
   parcels.forEach(function(p) {
@@ -449,7 +449,7 @@ function renderParcels() {
   updateSelect("platformFilter", platforms, "All Platforms");
   updateSelect("categoryFilter", categories, "All Categories");
   updateSelect("forFilter", receivers, "For: everyone");
-  if (document.getElementById("boughtFilter")) updateSelect("boughtFilter", ParcelModel.BOUGHT_OPTIONS.concat(["(not set)"]), "Bought by: anyone");
+  if (document.getElementById("boughtFilter")) updateSelect("boughtFilter", ParcelModel.BOUGHT_OPTIONS.concat(["(not set)"]), "Assisted by: anyone");
 
   var filtered = getFiltered();
   var totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
@@ -1306,7 +1306,7 @@ function openModal(id) {
     '<div class="modal-row"><span class="modal-label">Status</span><span class="modal-value"><span class="status-badge ' + (STATUS_COLORS[p.status]||'status-pending') + '">' + esc(p.status) + '</span></span></div>' +
     '<div class="modal-row"><span class="modal-label">Remark</span><span class="modal-value">' + esc(p.remark || '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">For</span><span class="modal-value">' + esc(p.for) + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Purchased by</span><span class="modal-value">' + esc(p.boughtBy || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Assisted by</span><span class="modal-value">' + esc(p.boughtBy || '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Ordered</span><span class="modal-value">' + esc(p.ordered || '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Estimated delivery</span><span class="modal-value">' + esc(p.expected ? p.expected + (p.expectedEnd ? ' to ' + p.expectedEnd : '') : '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Arrived at branch</span><span class="modal-value">' + esc(p.arrived || '-') + '</span></div>' +
@@ -1374,7 +1374,7 @@ function deleteId(id) {
   saveData(); renderAll();
   showToast("Parcel #" + id + " deleted", "danger");
 }
-// Fields added with the reminders update: purchased-by, dates, reorder interval.
+// Fields added with the reminders update: assisted-by (who helped order it), dates, reorder interval.
 function setParcelFormExtras(p) {
   var ids = { apOrdered: "ordered", apExpected: "expected", apExpectedEnd: "expectedEnd", apArrived: "arrived", apDelivered: "delivered", apReorder: "reorderDays" };
   Object.keys(ids).forEach(function(id){ var el = document.getElementById(id); if (el) el.value = (p && p[ids[id]]) || ""; });

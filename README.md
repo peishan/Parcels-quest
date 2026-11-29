@@ -7,7 +7,7 @@ Gamified Malaysian parcel tracker (Shopee / TikTok Shop / Lazada). Static site �
 - `css/style.css` – styles
 - `js/app.js` – app logic, gamification, Gist sync
 - `js/seed.js` – no personal data: empty on a fresh install, plus fake sample parcels for the welcome screen (live data lives in `localStorage` / your private Gist)
-- `js/model.js` – people options (For: San/Aisyah/Joel; Purchased by: San/KW Liang), date helpers, data sanitising (pure, tested)
+- `js/model.js` – people options (For: San/Aisyah/Joel; Assisted by: San/KW Liang — who helped Aisyah place the order), date helpers, data sanitising (pure, tested)
 - `js/parse.js` – tracking-number parsing + import helpers (pure functions, unit-tested)
 - `js/reminders.js` – reminder rules, sale calendar, weekly review/streak, .ics export (pure, tested)
 - `js/today.js` – the Today page (+ deletion records)
@@ -36,7 +36,7 @@ Driven by optional dates on each parcel: **ordered**, **estimated delivery (from
 - Reminders cannot push while the app is closed (static site). Use **Add to calendar (.ics)** for real alerts; UIDs are stable so re-importing updates events.
 
 ## Privacy
-No receiver names or phone numbers are stored. People are just `For` (San / Aisyah / Joel) and `Purchased by` (San / KW Liang). Note: this repo is public and earlier commits contain the old receiver names.
+No receiver names or phone numbers are stored. People are just `For` (San / Aisyah / Joel) and `Assisted by` (San / KW Liang: who helped Aisyah order; payment is between Aisyah and that person). Note: this repo is public and earlier commits contain the old receiver names.
 
 ## Data safety
 - **Gist sync (Settings → Gist Sync → Auto-sync)**: on open and a few seconds after each change, the app pulls the Gist, adds what is missing here, applies deletions made on other devices, then uploads if the Gist differs. Merging only ever adds on this device, and a copy is saved first whenever it would change anything. The Gist also keeps every revision.

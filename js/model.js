@@ -4,7 +4,7 @@
   "use strict";
 
   var FOR_OPTIONS = ["San", "Aisyah", "Joel"];        // who the parcel is for
-  var BOUGHT_OPTIONS = ["San", "KW Liang"];            // who purchased it
+  var BOUGHT_OPTIONS = ["San", "KW Liang"];            // who helped Aisyah order it (stored as `boughtBy`)
   var DATE_FIELDS = ["ordered", "expected", "expectedEnd", "arrived", "delivered"];
 
   var MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9,
