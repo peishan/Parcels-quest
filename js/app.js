@@ -1,3 +1,4 @@
+var esc = ParcelModel.esc;   // HTML-escape every user-controlled value that goes into a template string
 let parcels = [];
 let priceHistory = [];
 let currentFilter = 'all';
@@ -274,7 +275,8 @@ function dedupParcelIds() {
 }
 
 function saveData() {
-  try { ParcelModel.sanitizeParcels(parcels); } catch(e) {}
+  try { ParcelModel.sanitizeParcels(parcels); ParcelModel.sanitizePriceHistory(priceHistory); } catch(e) {}
+  try { if (window.reconcileDeletions) reconcileDeletions(); } catch(e) {}
   try { if (window.ParcelBackup) ParcelBackup.beforeSave(localStorage.getItem("parcelQuest_data"), parcels); } catch(e) {}
   try { localStorage.setItem("parcelQuest_data", JSON.stringify(parcels)); } catch(e) {}
   try { localStorage.setItem("parcelQuest_prices", JSON.stringify(priceHistory)); } catch(e) {}
@@ -306,23 +308,10 @@ function loadData() {
 }
 function clearAll() {
   if (!confirm("Clear ALL parcels? This cannot be undone.")) return;
-  parcels = []; priceHistory = []; player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
+  var wiped = parcels; parcels = []; priceHistory = []; player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
+  if (window.recordParcelDeletions) recordParcelDeletions(wiped);
   saveData(); renderAll();
   showToast("🗑️ All data cleared", "danger");
-}
-
-function resetToDefault() {
-  if (!confirm("Reset to default 214 parcels? This will REPLACE your current data.")) return;
-  parcels = JSON.parse(JSON.stringify(INITIAL_PARCELS));
-  // Fix any duplicate IDs in the default data
-  if (dedupParcelIds()) {
-    showToast("🔧 Fixed duplicate IDs in default data", "success");
-  }
-  priceHistory = [];
-  player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
-  saveData();
-  renderAll();
-  showToast("🔄 Reset to default 214 parcels!", "success");
 }
 
 function countBy(key, arr) {
@@ -338,7 +327,7 @@ function renderBars(data, containerId, colorMap, total) {
     var label = entry[0], count = entry[1];
     var pct = (count / total * 100).toFixed(1);
     var color = colorMap[label] || "#6b7280";
-    return '<div class="bar-row"><span class="bar-label">' + label + '</span><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + color + '"></div></div><span class="bar-value">' + count + '</span></div>';
+    return '<div class="bar-row"><span class="bar-label">' + esc(label) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + esc(color) + '"></div></div><span class="bar-value">' + count + '</span></div>';
   }).join("");
 }
 function renderAchievements(containerId) {
@@ -482,15 +471,15 @@ function renderParcels() {
   tbody.innerHTML = pageItems.map(function(p) {
     var statusClass = STATUS_COLORS[p.status] || "status-pending";
     var platformColor = PLATFORM_COLORS[p.platform] || "#888";
-    var itemEsc = p.item.replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    return '<tr onclick="openModal(' + p.id + ')" style="--pc:' + platformColor + '"><td class="col-id" style="color:var(--text-muted);font-weight:700;">' + p.id + '</td><td class="col-platform"><span class="platform-tag" style="color:' + platformColor + '">' + p.platform + '</span></td><td class="col-tracking"><span class="tracking-num">' + p.tracking + '</span></td><td class="col-item"><div class="item-desc" title="' + itemEsc + '">' + p.item + '</div></td><td class="col-qty">' + p.qty + '</td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + p.status + '</span></td><td class="col-for">' + p.for + '</td><td class="col-actions"><button class="btn" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();cycleStatusId(' + p.id + ')">🔄</button><button class="btn btn-danger" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();deleteId(' + p.id + ')">🗑️</button></td></tr>';
+    var itemEsc = esc(p.item);
+    return '<tr onclick="openModal(' + p.id + ')" style="--pc:' + platformColor + '"><td class="col-id" style="color:var(--text-muted);font-weight:700;">' + p.id + '</td><td class="col-platform"><span class="platform-tag" style="color:' + platformColor + '">' + esc(p.platform) + '</span></td><td class="col-tracking"><span class="tracking-num">' + esc(p.tracking) + '</span></td><td class="col-item"><div class="item-desc" title="' + itemEsc + '">' + itemEsc + '</div></td><td class="col-qty">' + p.qty + '</td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span></td><td class="col-for">' + esc(p.for) + '</td><td class="col-actions"><button class="btn" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();cycleStatusId(' + p.id + ')">🔄</button><button class="btn btn-danger" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();deleteId(' + p.id + ')">🗑️</button></td></tr>';
   }).join("");
 }
 function updateSelect(id, items, defaultLabel) {
   var sel = document.getElementById(id);
   if (!sel) return;
   var oldVal = sel.value;
-  sel.innerHTML = '<option value="">' + defaultLabel + '</option>' + items.map(function(v){return '<option value="' + v + '"' + (v===oldVal?' selected':'') + '>' + v + '</option>';}).join("");
+  sel.innerHTML = '<option value="">' + defaultLabel + '</option>' + items.map(function(v){return '<option value="' + esc(v) + '"' + (v===oldVal?' selected':'') + '>' + esc(v) + '</option>';}).join("");
   if (oldVal && items.indexOf(oldVal) >= 0) sel.value = oldVal;
 }
 function setFilter(status) { currentFilter = status; currentPage = 1; renderParcels(); }
@@ -593,7 +582,7 @@ function renderPickup() {
     } else if (p.for === "Joel") {
       branch = "📍 Branch not set";
     }
-    return '<tr onclick="openModal(' + p.id + ')"><td class="col-id">' + p.id + '</td><td class="col-code"><span class="pickup-code ' + codeClass + '">' + (p.pickupCode || "—") + '</span></td><td class="col-branch">' + branch + '</td><td class="col-platform">' + p.platform + '</td><td class="col-tracking"><span class="tracking-num">' + p.tracking + '</span></td><td class="col-item"><div class="item-desc">' + p.item + '</div></td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + p.status + '</span></td><td class="col-for">' + p.for + '</td></tr>';
+    return '<tr onclick="openModal(' + p.id + ')"><td class="col-id">' + p.id + '</td><td class="col-code"><span class="pickup-code ' + codeClass + '">' + esc(p.pickupCode || "—") + '</span></td><td class="col-branch">' + branch + '</td><td class="col-platform">' + esc(p.platform) + '</td><td class="col-tracking"><span class="tracking-num">' + esc(p.tracking) + '</span></td><td class="col-item"><div class="item-desc">' + esc(p.item) + '</div></td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span></td><td class="col-for">' + esc(p.for) + '</td></tr>';
   }).join("");
 }
 function setPickupFilter(filter) { currentPickupFilter = filter; renderPickup(); }
@@ -621,9 +610,9 @@ function renderPriceTracker() {
       var trendClass = 'trend-' + trend;
       var platformColor = PLATFORM_COLORS[latest.platform] || '#888';
       var maxPrice = Math.max.apply(null, entries.map(function(e){return e.price;}));
-      html += '<div class="price-card"><div class="price-card-header"><div><div class="price-card-title">' + latest.item + '</div><div class="price-trend ' + trendClass + '">' + trendIcon + ' RM ' + latest.price.toFixed(2) + (prev ? ' (was RM ' + prev.price.toFixed(2) + ')' : '') + '</div></div><span class="price-card-platform" style="background:' + platformColor + '20;color:' + platformColor + '">' + latest.platform + '</span></div><div class="price-history">' + entries.map(function(e, i) {
+      html += '<div class="price-card"><div class="price-card-header"><div><div class="price-card-title">' + esc(latest.item) + '</div><div class="price-trend ' + trendClass + '">' + trendIcon + ' RM ' + latest.price.toFixed(2) + (prev ? ' (was RM ' + prev.price.toFixed(2) + ')' : '') + '</div></div><span class="price-card-platform" style="background:' + platformColor + '20;color:' + platformColor + '">' + esc(latest.platform) + '</span></div><div class="price-history">' + entries.map(function(e, i) {
         var h = maxPrice > 0 ? (e.price / maxPrice * 100) : 4;
-        return '<div class="price-bar ' + (i === entries.length-1 ? 'current' : '') + '" style="height:' + Math.max(4, h) + '%" title="RM ' + e.price.toFixed(2) + ' on ' + e.date + '"></div>';
+        return '<div class="price-bar ' + (i === entries.length-1 ? 'current' : '') + '" style="height:' + Math.max(4, h) + '%" title="RM ' + e.price.toFixed(2) + ' on ' + esc(e.date) + '"></div>';
       }).join('') + '</div></div>';
     }
     html += '</div>';
@@ -646,11 +635,11 @@ function renderPriceTracker() {
       var prices = platforms.map(function(pl){return {platform: pl, price: itemPlatforms[k][pl].price};});
       prices.sort(function(a,b){return a.price-b.price;});
       var cheapest = prices[0];
-      crossHtml += '<div class="price-card" style="margin-bottom:10px;"><div class="price-card-header"><div class="price-card-title">' + itemPlatforms[k][platforms[0]].item.substring(0, 40) + '</div></div>';
+      crossHtml += '<div class="price-card" style="margin-bottom:10px;"><div class="price-card-header"><div class="price-card-title">' + esc(itemPlatforms[k][platforms[0]].item.substring(0, 40)) + '</div></div>';
       crossHtml += '<div style="font-size:0.8rem;">' + prices.map(function(p) {
         var isBest = p.platform === cheapest.platform;
         var color = PLATFORM_COLORS[p.platform] || '#888';
-        return '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:' + color + ';font-weight:600;">' + p.platform + '</span><span>' + (isBest ? '✅ ' : '') + 'RM ' + p.price.toFixed(2) + '</span></div>';
+        return '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:' + color + ';font-weight:600;">' + esc(p.platform) + '</span><span>' + (isBest ? '✅ ' : '') + 'RM ' + p.price.toFixed(2) + '</span></div>';
       }).join('') + '</div></div>';
     }
   }
@@ -909,10 +898,10 @@ function showPriceMatches() {
   html += '<div style="max-height:300px;overflow-y:auto;">';
   matches.forEach(function(m) {
     html += '<div style="padding:10px;margin-bottom:8px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:border-color 0.2s;" onmouseover="this.style.borderColor=\'var(--accent)\'" onmouseout="this.style.borderColor=\'var(--border)\'">';
-    html += '<div style="font-weight:700;font-size:0.9rem;">' + m.name + '</div>';
-    html += '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;font-style:italic;">Keywords: ' + m.keywords + '</div>';
+    html += '<div style="font-weight:700;font-size:0.9rem;">' + esc(m.name) + '</div>';
+    html += '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;font-style:italic;">Keywords: ' + esc(m.keywords) + '</div>';
     html += '<div style="font-size:0.78rem;color:var(--text-secondary);margin-top:3px;">';
-    html += m.count + ' orders across ' + m.platforms + ' | Per-unit: ' + m.priceRange;
+    html += esc(m.count) + ' orders across ' + esc(m.platforms) + ' | Per-unit: ' + esc(m.priceRange);
     html += '</div></div>';
   });
   html += '</div>';
@@ -1007,7 +996,7 @@ function renderNUJHistory() {
   var html = '<div style="margin-bottom:12px;"><strong>Average NUJ Cost by Platform:</strong></div>';
   for (var pl in platformCosts) {
     var avg = platformCosts[pl] / platformCounts[pl];
-    html += '<div class="bar-row"><span class="bar-label">' + pl + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, avg * 5) + '%;background:' + (PLATFORM_COLORS[pl] || '#888') + '"></div></div><span class="bar-value">$' + avg.toFixed(2) + '</span></div>';
+    html += '<div class="bar-row"><span class="bar-label">' + esc(pl) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, avg * 5) + '%;background:' + (PLATFORM_COLORS[pl] || '#888') + '"></div></div><span class="bar-value">$' + avg.toFixed(2) + '</span></div>';
   }
   // Average by qty range
   html += '<div style="margin:16px 0 12px;"><strong>Average by Quantity:</strong></div>';
@@ -1260,7 +1249,7 @@ function startDecoderGame() {
   var solved = false;
 
   area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Unscramble the tracking number!</strong></div>' +
-    '<div style="font-family:monospace;font-size:1.5rem;font-weight:800;text-align:center;padding:15px;background:var(--bg);border-radius:10px;letter-spacing:3px;" id="decoderScrambled">' + scrambled + '</div>' +
+    '<div style="font-family:monospace;font-size:1.5rem;font-weight:800;text-align:center;padding:15px;background:var(--bg);border-radius:10px;letter-spacing:3px;" id="decoderScrambled">' + esc(scrambled) + '</div>' +
     '<div style="text-align:center;margin:10px 0;"><input type="text" id="decoderInput" placeholder="Type the tracking number..." style="padding:10px 14px;font-size:1rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);width:80%;max-width:300px;" onkeyup="checkDecoder(event)"></div>' +
     '<div class="clicker-timer" id="decoderTimer">Time: 20s</div>' +
     '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopDecoderGame()">Stop Game</button></div>';
@@ -1306,22 +1295,22 @@ function openModal(id) {
   if (!p) return;
   var content = document.getElementById("modalContent");
   content.innerHTML =
-    '<div class="modal-row"><span class="modal-label">Platform</span><span class="modal-value">' + p.platform + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Tracking</span><span class="modal-value" style="font-family:monospace;font-size:0.8rem;">' + p.tracking + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Category</span><span class="modal-value">' + p.category + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Item</span><span class="modal-value">' + p.item + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Platform</span><span class="modal-value">' + esc(p.platform) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Tracking</span><span class="modal-value" style="font-family:monospace;font-size:0.8rem;">' + esc(p.tracking) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Category</span><span class="modal-value">' + esc(p.category) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Item</span><span class="modal-value">' + esc(p.item) + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Quantity</span><span class="modal-value">' + p.qty + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Price (RM)</span><span class="modal-value">' + p.price.toFixed(2) + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Pickup Code</span><span class="modal-value">' + (p.pickupCode || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Pickup Code</span><span class="modal-value">' + esc(p.pickupCode || '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">NUJ Cost</span><span class="modal-value">' + (p.nujCost ? p.nujCost.toFixed(2) : '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Status</span><span class="modal-value"><span class="status-badge ' + (STATUS_COLORS[p.status]||'status-pending') + '">' + p.status + '</span></span></div>' +
-    '<div class="modal-row"><span class="modal-label">Remark</span><span class="modal-value">' + (p.remark || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">For</span><span class="modal-value">' + p.for + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Purchased by</span><span class="modal-value">' + (p.boughtBy || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Ordered</span><span class="modal-value">' + (p.ordered || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Estimated delivery</span><span class="modal-value">' + (p.expected ? p.expected + (p.expectedEnd ? ' to ' + p.expectedEnd : '') : '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Arrived at branch</span><span class="modal-value">' + (p.arrived || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Delivered</span><span class="modal-value">' + (p.delivered || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Status</span><span class="modal-value"><span class="status-badge ' + (STATUS_COLORS[p.status]||'status-pending') + '">' + esc(p.status) + '</span></span></div>' +
+    '<div class="modal-row"><span class="modal-label">Remark</span><span class="modal-value">' + esc(p.remark || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">For</span><span class="modal-value">' + esc(p.for) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Purchased by</span><span class="modal-value">' + esc(p.boughtBy || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Ordered</span><span class="modal-value">' + esc(p.ordered || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Estimated delivery</span><span class="modal-value">' + esc(p.expected ? p.expected + (p.expectedEnd ? ' to ' + p.expectedEnd : '') : '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Arrived at branch</span><span class="modal-value">' + esc(p.arrived || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Delivered</span><span class="modal-value">' + esc(p.delivered || '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Reorder after</span><span class="modal-value">' + (p.reorderDays ? p.reorderDays + ' days' : '-') + '</span></div>';
   document.getElementById("modal").classList.add("show");
 }
@@ -1379,7 +1368,9 @@ function editCurrent() {
 }
 function deleteId(id) {
   if (!confirm("Delete parcel #" + id + "?")) return;
+  var gone = parcels.filter(function(p){return p.id === id;});
   parcels = parcels.filter(function(p){return p.id !== id;});
+  if (window.recordParcelDeletions) recordParcelDeletions(gone);
   saveData(); renderAll();
   showToast("Parcel #" + id + " deleted", "danger");
 }
@@ -1756,6 +1747,7 @@ function mergeFromGist() {
 }
 
 function autoSyncFromGist() {
+  if (window.syncNow) { window.syncNow(false); return; }   // js/sync.js: pull, merge, push
   try {
     var autoSync = localStorage.getItem("parcelQuest_autoSync");
     var gistId = localStorage.getItem("parcelQuest_gistId");
@@ -1814,12 +1806,12 @@ function findDuplicates() {
   html += '<div style="max-height:300px;overflow-y:auto;">';
   duplicates.forEach(function(dup, idx) {
     html += '<div style="padding:10px;margin-bottom:8px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-sm);">';
-    html += '<div style="font-weight:700;color:var(--danger);margin-bottom:6px;">#' + (idx+1) + '. Tracking: <span style="font-family:monospace;">' + dup.tracking + '</span></div>';
+    html += '<div style="font-weight:700;color:var(--danger);margin-bottom:6px;">#' + (idx+1) + '. Tracking: <span style="font-family:monospace;">' + esc(dup.tracking) + '</span></div>';
     dup.parcels.forEach(function(p) {
       var statusClass = STATUS_COLORS[p.status] || "status-pending";
       html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);">';
-      html += '<span>Parcel #' + p.id + ' — ' + p.item.substring(0,40) + (p.item.length>40?"...":"") + '</span>';
-      html += '<span class="status-badge ' + statusClass + '">' + p.status + '</span>';
+      html += '<span>Parcel #' + p.id + ' — ' + esc(p.item.substring(0,40)) + (p.item.length>40?"...":"") + '</span>';
+      html += '<span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span>';
       html += '</div>';
     });
     html += '</div>';
@@ -1848,7 +1840,8 @@ function removeDuplicatePrompt() {
   var idx = parcels.findIndex(function(p){return p.id === deleteId && p.tracking === tracking;});
   if (idx < 0) { showToast("❌ Parcel #" + deleteId + " not found with that tracking number", "danger"); return; }
   if (confirm("Are you sure you want to delete Parcel #" + deleteId + "?")) {
-    parcels.splice(idx, 1);
+    var removedOne = parcels.splice(idx, 1);
+    if (window.recordParcelDeletions) recordParcelDeletions(removedOne);
     saveData(); renderAll();
     showToast("🗑️ Parcel #" + deleteId + " deleted. Remaining with this tracking: " + (matches.length-1), "success");
   }

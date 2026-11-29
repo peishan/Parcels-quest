@@ -5,7 +5,7 @@
   var M = window.ParcelModel, R = window.ParcelReminders;
   var META_KEY = "parcelQuest_meta";
   var DONE_XP = 5, REVIEW_XP = 10;
-  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, notify: false, notifiedOn: "" };
+  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, notify: false, notifiedOn: "" };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, props, kids) {
@@ -35,18 +35,36 @@
 
   // Shared with Gist sync / JSON export (see app.js). Never includes API keys.
   window.getParcelMeta = function () {
-    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed };
+    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted };
   };
   window.setParcelMeta = function (m, mergeOnly) {
     if (!m || typeof m !== "object") return;
     meta.activityWeeks = union(meta.activityWeeks, m.activityWeeks);
     meta.reviewedWeeks = union(meta.reviewedWeeks, m.reviewedWeeks);
     meta.dismissed = Object.assign({}, m.dismissed || {}, meta.dismissed);
+    meta.deleted = M.mergeTombstones(meta.deleted, m.deleted);
     if (!mergeOnly) {
       meta.settings = Object.assign({}, meta.settings, m.settings || {});
       meta.saleCaps = Object.assign({}, meta.saleCaps, m.saleCaps || {});
     }
     saveMeta();
+  };
+
+  // ---------------------------------------------------------------- deletion records (so a deleted parcel stays deleted on every device)
+  window.getTombstones = function () { return meta.deleted; };
+  /** Call AFTER removing parcels from the list. A key is only recorded if no remaining parcel shares it (duplicates). */
+  window.recordParcelDeletions = function (removed) {
+    var have = {}, n = 0;
+    parcels.forEach(function (q) { have[M.deletionKey(q)] = 1; });
+    (removed || []).forEach(function (p) { var k = M.deletionKey(p); if (!have[k]) { meta.deleted[k] = { t: Date.now(), d: true }; n++; } });
+    if (n) saveMeta();
+  };
+  /** Another device deleted these: drop them here too. Returns how many were removed. */
+  window.applyRemoteDeletions = function () { var n = M.applyTombstones(parcels, meta.deleted); return n; };
+  /** Parcels present locally override older "deleted" records (they were added back); also forget year-old records. */
+  window.reconcileDeletions = function () {
+    var n = M.reconcileTombstones(meta.deleted, parcels, Date.now()); M.pruneTombstones(meta.deleted, Date.now(), 365);
+    if (n) saveMeta();
   };
 
   // ---------------------------------------------------------------- weekly streak
@@ -146,7 +164,7 @@
     all.forEach(function (r) {
       var actions = el("div", { "class": "td-actions" });
       if (r.parcelId) actions.appendChild(el("button", { "class": "btn", text: "Open", onclick: function () { openModal(r.parcelId); } }));
-      if (r.type === "noeta") actions.appendChild(el("button", { "class": "btn", text: "Show parcels", onclick: function () { showSection("parcels"); } }));
+      if (r.type === "noeta") actions.appendChild(el("button", { "class": "btn btn-primary", text: "Add dates", onclick: function () { openEtaQueue(); } }));
       if (r.type === "promise" && r.parcelId) {
         actions.appendChild(el("button", { "class": "btn", text: "📅 New ETA", title: "The seller gave a new estimated date", onclick: function () { newEta(r); } }));
         actions.appendChild(el("button", { "class": "btn btn-primary", text: "📦 Got it", title: "Mark as received today", onclick: function () { gotIt(r); } }));
@@ -162,6 +180,7 @@
       ]));
     });
 
+    var wc = $("welcomeCard"); if (wc) wc.style.display = parcels.length ? "none" : "";
     renderSales(td);
     renderWeekly(wk, td);
     renderSettingsCard(s);
@@ -230,6 +249,15 @@
       } })
     ]));
   }
+
+  // ---------------------------------------------------------------- first run
+  window.loadDemoData = function () {
+    if (parcels.length && !confirm("Add the sample parcels to your " + parcels.length + " real ones?")) return;
+    var demo = (typeof buildDemoParcels === "function") ? buildDemoParcels() : [];
+    var maxId = parcels.reduce(function (m, p) { return Math.max(m, p.id); }, 0);
+    demo.forEach(function (p) { p.id = ++maxId; parcels.push(p); });
+    saveData(); renderAll(); showToast("Sample parcels added — they are marked \"demo\"; delete them whenever you like", "info");
+  };
 
   // ---------------------------------------------------------------- calendar export
   window.exportReminderCalendar = function () {

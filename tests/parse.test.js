@@ -95,16 +95,17 @@ t("findTrackingFixes trims stray SPX tails on Shopee rows only", () => {
     { id: 4, platform: "TikTok", tracking: "680053989206318" }]);
   assert.deepStrictEqual(f.map(x => [x.id, x.to]), [[1, "MY264522628156T"]]);
 });
-t("existing seed data is clean and every number round-trips with the right platform", () => {
-  const src = fs.readFileSync(__dirname + "/../js/seed.js", "utf8");
-  const parcels = JSON.parse(src.slice(src.indexOf("["), src.lastIndexOf("]") + 1));
+t("every tracking format in a realistic synthetic dataset round-trips with the right platform", () => {
+  const { makeParcels } = require("./fixture.js");
+  const parcels = makeParcels(214);
   assert.strictEqual(parcels.length, 214);
   assert.deepStrictEqual(P.findTrackingFixes(parcels), []);
-  assert.ok(!/_x0080_/.test(src), "garbled em dash still present");
+  const kinds = new Set(parcels.map(p => /^SPXMY/.test(p.tracking) ? "spxmy" : /^MY/.test(p.tracking) ? "my" : /^680/.test(p.tracking) ? "tiktok" : /^649/.test(p.tracking) ? "lazada" : "other"));
+  ["spxmy", "my", "tiktok", "lazada", "other"].forEach(k => assert.ok(kinds.has(k), "fixture lacks " + k));
   parcels.forEach(p => {
     const r = P.normalizeTracking(p.tracking);
-    assert.strictEqual(r.tracking, p.tracking, "id " + p.id);
-    if (r.platform) assert.strictEqual(r.platform, p.platform, "platform id " + p.id);
+    assert.strictEqual(r.tracking, p.tracking, p.tracking);
+    if (r.platform) assert.strictEqual(r.platform, p.platform, "platform for " + p.tracking);
   });
 });
 console.log("\n" + n + " tests passed");

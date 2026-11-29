@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.anthropic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Parcel Quest — Gamified Parcel Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -31,6 +32,7 @@
 <div class="sidebar-footer">
 <div id="sidebarLevel">Lv. 1 Parcel Novice</div>
 <div id="saveIndicator" style="margin-top:4px;font-size:0.65rem;color:var(--text-muted);">💾 autosaved</div>
+<div id="syncStatus" class="sync-status" onclick="syncNow(true)" role="button" tabindex="0">☁️ not set up</div>
 <div class="side-text"><button class="btn" onclick="bumpTextSize(-1)" aria-label="Smaller text">A−</button><button class="btn" onclick="bumpTextSize(1)" aria-label="Larger text">A+</button></div>
 <button class="btn side-theme" onclick="toggleTheme()" title="Switch between dark and light">🌗 Theme</button>
 <div style="margin-top:6px;">v3.0</div>
@@ -46,7 +48,15 @@
 <div><div class="page-title">🌅 Today</div><div class="page-subtitle" id="todaySubtitle">Old World ledger — the days before Daybreak</div></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-primary hide-phone" onclick="openImport()">📥 Import</button><button class="btn" onclick="exportReminderCalendar()">📅 Add to calendar (.ics)</button><button class="btn" id="notifyBtn" onclick="toggleNotifications()">🔔 Notify me</button></div>
 </div>
+<div class="card" id="welcomeCard" style="display:none">
+<div class="card-header"><div class="card-title">👋 Welcome to Parcel Quest</div></div>
+<div style="font-size:0.88rem;color:var(--text-secondary);line-height:1.7;padding-bottom:10px;">
+<p>Nothing here yet. Add your first parcels, bring your data back from a backup or your Gist, or look around with a few sample parcels.</p>
+</div>
+<div class="imp-actions"><button class="btn btn-primary" onclick="openImport('shots')">📸 Import from screenshots</button><button class="btn" onclick="openRestore()">♻️ Restore from Gist / backup</button><button class="btn" onclick="loadDemoData()">🧪 Try sample data</button></div>
+</div>
 <div id="todayStats" class="td-stats"></div>
+<div id="todayRun"></div>
 <div class="card"><div class="card-header"><div class="card-title">⚡ Needs attention</div><span class="imp-note" id="todayCount"></span></div><div id="todayList"></div></div>
 <div class="td-two">
 <div class="card"><div class="card-header"><div class="card-title">🛍️ Sale radar</div></div><div id="saleRadar"></div></div>
@@ -142,6 +152,7 @@
 <div class="section" id="section-pickup">
 <div class="page-header">
 <div><div class="page-title">🔑 Pickup Codes</div><div class="page-subtitle">Branch is based on who the parcel is for — not platform. L- = Lambak, S- = Sengkurong</div></div>
+<button class="btn btn-primary" onclick="openCollect()">🚶 Pickup run</button>
 </div>
 
 <div class="card" style="margin-bottom:16px;">
@@ -307,8 +318,8 @@
 <button class="btn btn-success" onclick="saveData();showToast('💾 Data saved!', 'success');">💾 Save Now</button>
 </div>
 <div class="settings-row">
-<div><div class="settings-label">Reset to Default Data</div><div class="settings-desc">Reload the original 214 parcels from the app. Use this if data appears empty or corrupted.</div></div>
-<button class="btn btn-warning" onclick="resetToDefault()">🔄 Reset Data</button>
+<div><div class="settings-label">Sample data</div><div class="settings-desc">Add a few clearly fake parcels (marked "demo") to look around. Delete them any time. Your own data is never replaced.</div></div>
+<button class="btn btn-warning" onclick="loadDemoData()">🧪 Add samples</button>
 </div>
 <div class="settings-row">
 <div><div class="settings-label">Clear All Data</div><div class="settings-desc">Remove all parcels and reset progress. Cannot be undone.</div></div>
@@ -414,11 +425,15 @@
 <button class="btn btn-info" onclick="mergeFromGist()">🔀 Merge</button>
 </div>
 <div class="settings-row">
-<div><div class="settings-label">Auto-sync on load</div><div class="settings-desc">Automatically download from Gist when app opens</div></div>
+<div><div class="settings-label">Auto-sync</div><div class="settings-desc">Merge from the Gist when the app opens, and upload a few seconds after each change. Needs the Gist ID and token above.</div></div>
 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
 <input type="checkbox" id="autoSync" onchange="saveAutoSync()" style="accent-color:var(--accent);width:18px;height:18px;">
 <span style="font-size:0.85rem;">Enable</span>
 </label>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Sync now</div><div class="settings-desc">Pull, merge and upload right away. Parcels you delete stay deleted on every device.</div></div>
+<button class="btn btn-primary" onclick="syncNow(true)">☁️ Sync now</button>
 </div>
 </div>
 
@@ -488,6 +503,27 @@
 <textarea id="rsText" rows="4" class="imp-text" placeholder="…or paste the JSON here (a full export, or just the parcels list)"></textarea>
 <div class="imp-actions"><button class="btn btn-primary" onclick="restoreFromText('merge')">➕ Merge</button><button class="btn" onclick="restoreFromText('replace')">Replace everything</button></div>
 </div>
+</div>
+</div>
+
+<!-- Pickup run -->
+<div class="modal-overlay" id="collectModal" onclick="if(event.target===this)closeCollect()">
+<div class="modal import-modal">
+<button class="modal-close" onclick="closeCollect()">&times;</button>
+<h2>🚶 Pickup run</h2>
+<p class="imp-hint" style="margin-bottom:10px;">Tick what you collected. Each one is marked Delivered today, and a run of 3 or more earns a bonus.</p>
+<div id="collectBody"></div>
+<div class="imp-footer"><span id="collectCount" class="imp-note">0 selected</span><button class="btn btn-primary" id="collectBtn" onclick="confirmCollect()" disabled>✓ Mark collected</button></div>
+</div>
+</div>
+
+<!-- Add estimated dates -->
+<div class="modal-overlay" id="etaModal" onclick="if(event.target===this)closeEtaQueue()">
+<div class="modal import-modal" style="max-width:520px;">
+<button class="modal-close" onclick="closeEtaQueue()">&times;</button>
+<h2>📅 Add estimated dates</h2>
+<p class="imp-hint" style="margin-bottom:10px;">Use the date from the order page. Reminders can only help once a parcel has one.</p>
+<div id="etaBody"></div>
 </div>
 </div>
 
@@ -622,7 +658,10 @@
 <script src="js/app.js"></script>
 <script src="js/importer.js"></script>
 <script src="js/today.js"></script>
+<script src="js/collect.js"></script>
+<script src="js/etaqueue.js"></script>
 <script src="js/restore.js"></script>
+<script src="js/sync.js"></script>
 <script src="js/shell.js"></script>
 <script>
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {

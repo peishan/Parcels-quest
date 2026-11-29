@@ -83,6 +83,13 @@ t("missing-estimate nudge counts only active parcels without an estimated date",
   const r = R.buildReminders([P({ id: 1 }), P({ id: 2, status: "Scheduled" }), P({ id: 3, status: "Delivered" }), P({ id: 4, expected: "2026-12-30" })], TODAY).filter(x => x.type === "noeta");
   assert.strictEqual(r.length, 1); assert.ok(/^2 pending\/scheduled parcels have no estimated delivery date/.test(r[0].title));
 });
+t("parcels marked 'no estimate' are left out of the missing-estimate nudge and weekly count", () => {
+  const list = [P({ id: 1 }), P({ id: 2, noEta: true }), P({ id: 3, noEta: true, status: "Scheduled" })];
+  const r = R.buildReminders(list, TODAY).filter(x => x.type === "noeta");
+  assert.strictEqual(r.length, 1); assert.ok(/^1 pending\/scheduled parcel has no estimated delivery date/.test(r[0].title));
+  assert.strictEqual(R.weeklyReview(list, TODAY, {}).undated, 1);
+  assert.strictEqual(R.buildReminders([P({ id: 2, noEta: true })], TODAY).filter(x => x.type === "noeta").length, 0);
+});
 t("sorted by severity then urgency", () => {
   const list = R.buildReminders([P({ id: 1, expected: "2026-11-10" }), P({ id: 2, expected: "2026-11-01" })], TODAY);
   assert.deepStrictEqual(list.slice(0, 2).map(x => x.parcelId), [2, 1]);
