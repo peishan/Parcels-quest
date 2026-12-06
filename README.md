@@ -13,6 +13,8 @@ Gamified Malaysian parcel tracker (Shopee / TikTok Shop / Lazada). Static site �
 - `js/today.js` – the Today page (+ deletion records)
 - `js/sync.js` – Gist sync: pull, merge, push
 - `js/collect.js` – pickup run; `js/etaqueue.js` – add estimated dates queue
+- `js/quests.js` – the RPG rules: quests, rewards, chests, relics, party, loot rarity (pure, tested)
+- `js/rpg.js` – Quests page (Quest Log / Party / Loot / Arcade) and the Today quest strip; `js/games.js` – the four arcade games
 - `js/shell.js` – phone app shell: bottom tab bar, add sheet, More drawer
 - `js/importer.js` – Import modal: paste tracking numbers or read screenshots/receipts with Claude
 - `tests/*.test.js` – run all: `for t in tests/*.test.js; do node $t; done`; `tests/fixture.js` makes synthetic parcels
@@ -23,6 +25,8 @@ Gamified Malaysian parcel tracker (Shopee / TikTok Shop / Lazada). Static site �
 - TikTok: 15 digits starting `680`. Lazada: 12 digits starting `648`/`649`.
 
 ## AI import
+Besides the Import screen, the **Add parcel** form has an optional, collapsed "Fill from a screenshot" section that fills the form from one screenshot or PDF (check the values before saving).
+
 Settings → *AI Import* → paste an Anthropic API key. It is stored only in this browser's `localStorage` and sent only to `api.anthropic.com`; it is never part of exports or the Gist.
 
 ## Reminders (Today page)
@@ -65,3 +69,11 @@ Parcels are shown **newest first** by default (sort picker: newest, oldest, pric
 - **Pickup run** (Today card or Pickup page): parcels with a pickup code or arrival date, grouped by branch and sorted by deadline; tick what you collected and mark them all Delivered in one tap.
 - **Add dates** (Today → missing-estimate note): steps through pending parcels that have no estimated delivery date, with quick "in 7/14/21/30 days" choices; "No estimate" stops asking about a parcel.
 - **First run**: a fresh install is empty and shows a welcome card (import, restore, or sample data).
+
+## Quests & the party (RPG layer)
+Playful RPG flavour, no story text. Hero names: San, Joel, Aisyah, KW Liang (class names are placeholders in `js/quests.js`).
+- **Quest Log** (⚔️ Quests): daily and weekly quests built from what you really do (clear errands, log or import parcels, chart estimated dates, pickup runs, the weekly review, landing parcels) plus long milestone chains (parcels logged, landed, tide streak, platforms, charted). Finished quests are **claimed** for XP; some also give a treasure chest.
+- **Loot**: chests hold cosmetic relics (24, five rarities); every delivered parcel is also a loot card, with rarity by price.
+- **Party**: each hero levels up as parcels are landed for them; KW Liang's card shows the orders he assisted.
+- **Arcade**: Triage Table, Platform Matcher, Price Hunter, Tracking Decoder — tap-first, full screen. Rewards match the labels; the first 3 wins per game per day pay in full, replays pay 25%, and arcade XP is capped at 150/day.
+- Claims and opened chests sync with the Gist (they only ever grow, so nothing can be claimed twice); daily/weekly counters stay on the device.

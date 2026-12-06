@@ -26,7 +26,7 @@
 <div class="nav-item" onclick="openImport()"><span>📥</span> Import</div>
 <div class="nav-item" data-section="prices" onclick="showSection('prices')"><span>💰</span> Price Tracker</div>
 <div class="nav-item" data-section="nuj" onclick="showSection('nuj')"><span>🚚</span> NUJ Estimator</div>
-<div class="nav-item" data-section="quests" onclick="showSection('quests')"><span>🎮</span> Side Quests</div>
+<div class="nav-item" data-section="quests" onclick="showSection('quests')"><span>⚔️</span> Quests <span class="badge warn" id="navQuestCount" style="display:none">0</span></div>
 <div class="nav-item" data-section="settings" onclick="showSection('settings')"><span>⚙️</span> Settings</div>
 </nav>
 <div class="sidebar-footer">
@@ -56,6 +56,7 @@
 <div class="imp-actions"><button class="btn btn-primary" onclick="openImport('shots')">📸 Import from screenshots</button><button class="btn" onclick="openRestore()">♻️ Restore from Gist / backup</button><button class="btn" onclick="loadDemoData()">🧪 Try sample data</button></div>
 </div>
 <div id="todayStats" class="td-stats"></div>
+<div id="todayQuests"></div>
 <div id="todayRun"></div>
 <div class="card"><div class="card-header"><div class="card-title">⚡ Needs attention</div><span class="imp-note" id="todayCount"></span></div><div id="todayList"></div></div>
 <div class="td-two">
@@ -243,41 +244,11 @@
 <!-- ========== SIDE QUESTS ========== -->
 <div class="section" id="section-quests">
 <div class="page-header">
-<div><div class="page-title">🎮 Side Quests</div><div class="page-subtitle">Mini-games to play when tracking gets boring</div></div>
+<div><div class="page-title">⚔️ Quests</div><div class="page-subtitle">Real errands, real rewards. Level up the party.</div></div>
 </div>
-
-<div class="quest-grid">
-<div class="quest-card" id="questSorter" onclick="startSortGame()">
-<div class="quest-icon">📦</div>
-<div class="quest-title">Parcel Sorter</div>
-<div class="quest-desc">Sort parcels into the correct status bins as fast as you can!</div>
-<div class="quest-reward">🏆 Reward: +50 XP</div>
-<div class="game-area" id="sortGameArea" style="display:none;" onclick="event.stopPropagation()"></div>
-</div>
-
-<div class="quest-card" id="questMemory" onclick="startMemoryGame()">
-<div class="quest-icon">🧠</div>
-<div class="quest-title">Platform Matcher</div>
-<div class="quest-desc">Match parcel pairs from the same platform. Test your memory!</div>
-<div class="quest-reward">🏆 Reward: +30 XP</div>
-<div class="game-area" id="memoryGameArea" style="display:none;" onclick="event.stopPropagation()"></div>
-</div>
-
-<div class="quest-card" id="questClicker" onclick="startClickerGame()">
-<div class="quest-icon">👆</div>
-<div class="quest-title">Price Hunter</div>
-<div class="quest-desc">Click the best deals as they appear! Don't miss the flash sales.</div>
-<div class="quest-reward">🏆 Reward: +40 XP</div>
-<div class="game-area" id="clickerGameArea" style="display:none;" onclick="event.stopPropagation()"></div>
-</div>
-
-<div class="quest-card" id="questDecoder" onclick="startDecoderGame()">
-<div class="quest-icon">🔢</div>
-<div class="quest-title">Tracking Decoder</div>
-<div class="quest-desc">Unscramble tracking numbers before time runs out!</div>
-<div class="quest-reward">🏆 Reward: +25 XP</div>
-<div class="game-area" id="decoderGameArea" style="display:none;" onclick="event.stopPropagation()"></div>
-</div>
+<div id="questsRoot">
+<div class="imp-tabs" id="questTabs"></div>
+<div id="questPane"></div>
 </div>
 </div>
 
@@ -527,12 +498,33 @@
 </div>
 </div>
 
+<!-- Arcade game overlay -->
+<div class="game-overlay" id="gameOverlay" role="dialog" aria-label="Arcade game">
+<div class="game-sheet">
+<div class="game-head"><div id="gameTitle" class="game-title"></div><button class="game-x" onclick="Arcade.close()" aria-label="Close game">✕</button></div>
+<div id="gameBody" class="game-body"></div>
+<div id="gameFoot" class="imp-note"></div>
+</div>
+</div>
+
+<!-- Chest reveal -->
+<div class="modal-overlay" id="revealModal" onclick="if(event.target===this)this.classList.remove('show')">
+<div class="modal" style="max-width:360px;text-align:center;"><div id="revealBody"></div></div>
+</div>
+
 <!-- Add Parcel Modal -->
 <div class="modal-overlay" id="addParcelModal" onclick="if(event.target===this)closeAddParcelModal()">
 <div class="modal" style="max-width:520px;max-height:85vh;">
 <button class="modal-close" onclick="closeAddParcelModal()">&times;</button>
 <h2>📦 Register New Parcel</h2>
 <div style="overflow-y:auto;max-height:65vh;padding-right:8px;">
+
+<details class="ap-shot" id="apShot">
+<summary>📸 Fill from a screenshot <span class="imp-note">(optional)</span></summary>
+<div class="imp-hint" style="margin:8px 0;">Attach an order page, receipt or PDF and Claude fills in the form below. Check the values before you save. Needs your API key in Settings.</div>
+<input type="file" id="apShotFile" accept="image/*,application/pdf" style="font-size:0.8rem;max-width:100%;">
+<div class="imp-actions"><button type="button" class="btn btn-primary" id="apShotBtn" onclick="apReadShot()">✨ Read with Claude</button><span id="apShotStatus" class="imp-note"></span></div>
+</details>
 
 <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin:14px 0 8px;">Tracking Information</div>
 <div class="form-group"><label>Tracking Number *</label><input type="text" id="apTracking" placeholder="Enter tracking number"></div>
@@ -654,6 +646,7 @@
 <script src="js/backup.js"></script>
 <script src="js/parse.js"></script>
 <script src="js/reminders.js"></script>
+<script src="js/quests.js"></script>
 <script src="js/seed.js"></script>
 <script src="js/app.js"></script>
 <script src="js/importer.js"></script>
@@ -662,6 +655,8 @@
 <script src="js/etaqueue.js"></script>
 <script src="js/restore.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/games.js"></script>
+<script src="js/rpg.js"></script>
 <script src="js/shell.js"></script>
 <script>
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {

@@ -93,6 +93,7 @@
     try { player.gameXP = (player.gameXP || 0) + xp; } catch (e) {}
     if (window.logActivity) logActivity();
     saveData(); renderAll(); try { updateLevel(); } catch (e) {}
+    if (window.questBump) { questBump("runParcels", n); questBump("cleared", 1); }
     closeCollect();
     showToast("🎉 Run complete: " + n + " collected · +" + xp + " XP" + (n >= 3 ? " (run bonus)" : ""), "xp");
   };

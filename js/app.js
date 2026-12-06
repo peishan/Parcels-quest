@@ -7,17 +7,16 @@ let currentPage = 1;
 let perPage = 20;
 let currentModalId = null;
 let player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
-let activeGame = null;
 
 const LEVEL_TITLES = [
-  { level: 1, title: "Parcel Novice", subtitle: "Just getting started!" },
-  { level: 5, title: "Delivery Scout", subtitle: "Getting the hang of this!" },
-  { level: 10, title: "Package Hunter", subtitle: "No parcel escapes you!" },
-  { level: 20, title: "Logistics Ranger", subtitle: "Tracking master!" },
-  { level: 35, title: "Shipping Warlord", subtitle: "King of supply chain!" },
-  { level: 50, title: "Parcel Overlord", subtitle: "Legendary status!" },
-  { level: 75, title: "Supply Chain Deity", subtitle: "You ARE logistics." },
-  { level: 100, title: "Universal Courier", subtitle: "Transcendent mastery." }
+  { level: 1, title: "Fresh-Faced Recruit", subtitle: "Every legend starts with a first parcel." },
+  { level: 5, title: "Road Scout", subtitle: "You know where the couriers hide." },
+  { level: 10, title: "Cargo Ranger", subtitle: "No parcel escapes your quest log." },
+  { level: 20, title: "Quartermaster", subtitle: "The ledger bows to you." },
+  { level: 35, title: "Caravan Captain", subtitle: "A whole fleet of parcels answers your call." },
+  { level: 50, title: "Guildmaster of Goods", subtitle: "Sellers whisper your name." },
+  { level: 75, title: "Legend of the Last Mile", subtitle: "Doorsteps tremble." },
+  { level: 100, title: "Mythic Courier", subtitle: "Transcendent logistics." }
 ];
 
 const ACHIEVEMENTS = [
@@ -43,7 +42,7 @@ const ACHIEVEMENTS = [
   { id: "tiktok50", name: "TikTok Trend", desc: "50+ TikTok", icon: "🎵", condition: function(p){return p.filter(function(x){return x.platform==="TikTok"}).length>=50} },
   { id: "san20", name: "San's Stash", desc: "20+ for San", icon: "🧑", condition: function(p){return p.filter(function(x){return x.for==="San"}).length>=20} },
   { id: "aisyah50", name: "Aisyah's Empire", desc: "50+ for Aisyah", icon: "👧", condition: function(p){return p.filter(function(x){return x.for==="Aisyah"}).length>=50} },
-  { id: "gamer", name: "Quest Master", desc: "Play all 4 mini-games", icon: "🎮", condition: function(p){return player.gameXP>0} }
+  { id: "gamer", name: "Arcade Regular", desc: "Win all 4 arcade mini-games", icon: "🎮", condition: function(p){return !!(window.questState && Object.keys(questState().arcade.played).length >= 4)} }
 ];
 
 const STATUS_CYCLE = ["Pending","Scheduled","Delivered","Refunded","Cancelled","Consolidated"];
@@ -1012,281 +1011,7 @@ function renderNUJHistory() {
   if (el) el.innerHTML = html;
 }
 
-// ===================== SIDE QUESTS =====================
-function startSortGame() {
-  if (activeGame) return;
-  activeGame = 'sort';
-  document.getElementById('questSorter').classList.add('playing');
-  var area = document.getElementById('sortGameArea');
-  area.style.display = 'block';
-
-  var statuses = ['Pending', 'Delivered', 'Scheduled'];
-  var parcelsToSort = [];
-  for (var i = 0; i < 8; i++) {
-    var st = statuses[Math.floor(Math.random() * statuses.length)];
-    parcelsToSort.push({id: i, name: 'Parcel #' + (i+1), status: st});
-  }
-
-  var score = 0;
-  var total = parcelsToSort.length;
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Sort the parcels!</strong> Drag or click to move.</div>' +
-    '<div class="sort-game"><div class="sort-belt" id="sortBelt">' + parcelsToSort.map(function(p) {
-      return '<div class="sort-parcel" data-status="' + p.status + '" id="sort-' + p.id + '" draggable="true" onclick="moveParcel(this)">' + p.name + '</div>';
-    }).join('') + '</div>' +
-    '<div style="display:flex;gap:10px;">' +
-    '<div class="sort-bin" data-target="Pending"><div class="sort-bin-label">⏳ Pending</div><div class="bin-contents" id="bin-Pending"></div></div>' +
-    '<div class="sort-bin" data-target="Delivered"><div class="sort-bin-label">✅ Delivered</div><div class="bin-contents" id="bin-Delivered"></div></div>' +
-    '<div class="sort-bin" data-target="Scheduled"><div class="sort-bin-label">📅 Scheduled</div><div class="bin-contents" id="bin-Scheduled"></div></div>' +
-    '</div>' +
-    '<div style="text-align:center;margin-top:10px;font-size:1.2rem;font-weight:800;" id="sortScore">Score: 0 / ' + total + '</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopSortGame()">Stop Game</button></div></div>';
-
-  // Drag and drop
-  var dragged = null;
-  area.querySelectorAll('.sort-parcel').forEach(function(el) {
-    el.addEventListener('dragstart', function(e) { dragged = el; });
-  });
-  area.querySelectorAll('.sort-bin').forEach(function(bin) {
-    bin.addEventListener('dragover', function(e) { e.preventDefault(); });
-    bin.addEventListener('drop', function(e) {
-      e.preventDefault();
-      if (dragged) {
-        var target = bin.dataset.target;
-        var correct = dragged.dataset.status === target;
-        if (correct) {
-          bin.querySelector('.bin-contents').appendChild(dragged);
-          dragged.style.pointerEvents = 'none';
-          dragged.style.opacity = '0.6';
-          score++;
-          document.getElementById('sortScore').textContent = 'Score: ' + score + ' / ' + total;
-          if (score === total) {
-            player.gameXP += 50;
-            saveData(); updateLevel();
-            showToast('🎉 Parcel Sorter complete! +50 XP', 'xp');
-            setTimeout(stopSortGame, 1500);
-          }
-        } else {
-          bin.classList.add('wrong');
-          setTimeout(function(){bin.classList.remove('wrong');}, 500);
-        }
-        dragged = null;
-      }
-    });
-  });
-}
-function moveParcel(el) {
-  if (!activeGame || activeGame !== 'sort') return;
-  var status = el.dataset.status;
-  var bin = document.getElementById('bin-' + status);
-  if (bin && bin.querySelector('.bin-contents')) {
-    bin.querySelector('.bin-contents').appendChild(el);
-    el.style.pointerEvents = 'none';
-    el.style.opacity = '0.6';
-    var scoreEl = document.getElementById('sortScore');
-    if (scoreEl) {
-      var parts = scoreEl.textContent.match(/\d+/g);
-      var score = parseInt(parts[0]) + 1;
-      var total = parseInt(parts[1]);
-      scoreEl.textContent = 'Score: ' + score + ' / ' + total;
-      if (score === total) {
-        player.gameXP += 50;
-        saveData(); updateLevel();
-        showToast('🎉 Parcel Sorter complete! +50 XP', 'xp');
-        setTimeout(stopSortGame, 1500);
-      }
-    }
-  }
-}
-function stopSortGame() {
-  activeGame = null;
-  document.getElementById('questSorter').classList.remove('playing');
-  document.getElementById('sortGameArea').style.display = 'none';
-}
-
-function startMemoryGame() {
-  if (activeGame) return;
-  activeGame = 'memory';
-  document.getElementById('questMemory').classList.add('playing');
-  var area = document.getElementById('memoryGameArea');
-  area.style.display = 'block';
-
-  var platforms = ['📦', '📦', '🛒', '🛒', '🍊', '🍊', '🎵', '🎵', '💄', '💄', '💊', '💊'];
-  // Shuffle
-  for (var i = platforms.length - 1; i > 0; i--) {
-    var j = Math.floor(Math.random() * (i + 1));
-    var temp = platforms[i]; platforms[i] = platforms[j]; platforms[j] = temp;
-  }
-
-  var flipped = [];
-  var matched = 0;
-  var moves = 0;
-  var canFlip = true;
-
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Match the platforms!</strong></div>' +
-    '<div class="memory-grid" id="memoryGrid"></div>' +
-    '<div style="text-align:center;margin-top:10px;font-size:1.2rem;font-weight:800;" id="memoryScore">Matches: 0 / 6</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopMemoryGame()">Stop Game</button></div>';
-
-  var grid = document.getElementById('memoryGrid');
-  platforms.forEach(function(icon, idx) {
-    var card = document.createElement('div');
-    card.className = 'memory-card';
-    card.dataset.icon = icon;
-    card.dataset.idx = idx;
-    card.textContent = '❓';
-    card.onclick = function() {
-      if (!canFlip || card.classList.contains('flipped') || card.classList.contains('matched')) return;
-      card.classList.add('flipped');
-      card.textContent = icon;
-      flipped.push(card);
-      if (flipped.length === 2) {
-        moves++;
-        canFlip = false;
-        if (flipped[0].dataset.icon === flipped[1].dataset.icon) {
-          flipped[0].classList.add('matched');
-          flipped[1].classList.add('matched');
-          matched++;
-          document.getElementById('memoryScore').textContent = 'Matches: ' + matched + ' / 6';
-          flipped = [];
-          canFlip = true;
-          if (matched === 6) {
-            player.gameXP += 30;
-            saveData(); updateLevel();
-            showToast('🎉 Platform Matcher complete! +30 XP', 'xp');
-            setTimeout(stopMemoryGame, 1500);
-          }
-        } else {
-          setTimeout(function() {
-            flipped[0].classList.remove('flipped');
-            flipped[1].classList.remove('flipped');
-            flipped[0].textContent = '❓';
-            flipped[1].textContent = '❓';
-            flipped = [];
-            canFlip = true;
-          }, 800);
-        }
-      }
-    };
-    grid.appendChild(card);
-  });
-}
-function stopMemoryGame() {
-  activeGame = null;
-  document.getElementById('questMemory').classList.remove('playing');
-  document.getElementById('memoryGameArea').style.display = 'none';
-}
-
-function startClickerGame() {
-  if (activeGame) return;
-  activeGame = 'clicker';
-  document.getElementById('questClicker').classList.add('playing');
-  var area = document.getElementById('clickerGameArea');
-  area.style.display = 'block';
-
-  var score = 0;
-  var timeLeft = 15;
-  var targets = ['💰', '📦', '💎', '🎁', '🔥'];
-  var values = [10, 5, 20, 15, 25];
-
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Click the best deals!</strong></div>' +
-    '<div class="clicker-score" id="clickerScore">Score: 0</div>' +
-    '<div class="clicker-timer" id="clickerTimer">Time: 15s</div>' +
-    '<div class="clicker-target" id="clickerTarget">📦</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopClickerGame()">Stop Game</button></div>';
-
-  var targetEl = document.getElementById('clickerTarget');
-  var scoreEl = document.getElementById('clickerScore');
-  var timerEl = document.getElementById('clickerTimer');
-
-  function spawnTarget() {
-    var idx = Math.floor(Math.random() * targets.length);
-    targetEl.textContent = targets[idx];
-    targetEl.dataset.value = values[idx];
-    targetEl.style.transform = 'scale(' + (0.8 + Math.random() * 0.4) + ')';
-    targetEl.style.filter = 'hue-rotate(' + Math.random() * 360 + 'deg)';
-  }
-  spawnTarget();
-
-  targetEl.onclick = function() {
-    score += parseInt(targetEl.dataset.value);
-    scoreEl.textContent = 'Score: ' + score;
-    spawnTarget();
-  };
-
-  var timer = setInterval(function() {
-    timeLeft--;
-    timerEl.textContent = 'Time: ' + timeLeft + 's';
-    if (timeLeft <= 0) {
-      clearInterval(timer);
-      var bonus = Math.floor(score / 10);
-      player.gameXP += bonus;
-      saveData(); updateLevel();
-      showToast('🎉 Price Hunter complete! +' + bonus + ' XP', 'xp');
-      setTimeout(stopClickerGame, 2000);
-    }
-  }, 1000);
-  window.clickTimer = timer;
-}
-function stopClickerGame() {
-  if (window.clickTimer) clearInterval(window.clickTimer);
-  activeGame = null;
-  document.getElementById('questClicker').classList.remove('playing');
-  document.getElementById('clickerGameArea').style.display = 'none';
-}
-
-function startDecoderGame() {
-  if (activeGame) return;
-  activeGame = 'decoder';
-  document.getElementById('questDecoder').classList.add('playing');
-  var area = document.getElementById('decoderGameArea');
-  area.style.display = 'block';
-
-  var trackingSamples = parcels.slice(0, 10).map(function(p){return p.tracking;});
-  if (trackingSamples.length === 0) trackingSamples = ['ABC123', 'XYZ789', 'DEF456', 'GHI012'];
-  var current = trackingSamples[Math.floor(Math.random() * trackingSamples.length)];
-  var scrambled = current.split('').sort(function(){return 0.5 - Math.random();}).join('');
-  var timeLeft = 20;
-  var solved = false;
-
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Unscramble the tracking number!</strong></div>' +
-    '<div style="font-family:monospace;font-size:1.5rem;font-weight:800;text-align:center;padding:15px;background:var(--bg);border-radius:10px;letter-spacing:3px;" id="decoderScrambled">' + esc(scrambled) + '</div>' +
-    '<div style="text-align:center;margin:10px 0;"><input type="text" id="decoderInput" placeholder="Type the tracking number..." style="padding:10px 14px;font-size:1rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);width:80%;max-width:300px;" onkeyup="checkDecoder(event)"></div>' +
-    '<div class="clicker-timer" id="decoderTimer">Time: 20s</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopDecoderGame()">Stop Game</button></div>';
-
-  document.getElementById('decoderInput').focus();
-  window.decoderAnswer = current;
-
-  var timer = setInterval(function() {
-    timeLeft--;
-    var elTimer = document.getElementById('decoderTimer');
-    if (elTimer) elTimer.textContent = 'Time: ' + timeLeft + 's';
-    if (timeLeft <= 0 && !solved) {
-      clearInterval(timer);
-      showToast('⏰ Time up! Answer was: ' + current, 'danger');
-      setTimeout(stopDecoderGame, 2000);
-    }
-  }, 1000);
-  window.decoderTimer = timer;
-}
-function checkDecoder(e) {
-  if (e.key === 'Enter') {
-    var input = document.getElementById('decoderInput').value.trim();
-    if (input === window.decoderAnswer) {
-      if (window.decoderTimer) clearInterval(window.decoderTimer);
-      player.gameXP += 25;
-      saveData(); updateLevel();
-      showToast('🎉 Tracking Decoder complete! +25 XP', 'xp');
-      setTimeout(stopDecoderGame, 1500);
-    }
-  }
-}
-function stopDecoderGame() {
-  if (window.decoderTimer) clearInterval(window.decoderTimer);
-  activeGame = null;
-  document.getElementById('questDecoder').classList.remove('playing');
-  document.getElementById('decoderGameArea').style.display = 'none';
-}
+// (The arcade mini-games now live in js/games.js; quests, party and loot in js/quests.js and js/rpg.js.)
 
 // ===================== MODAL ACTIONS =====================
 function openModal(id) {
@@ -1379,6 +1104,9 @@ function setParcelFormExtras(p) {
   var ids = { apOrdered: "ordered", apExpected: "expected", apExpectedEnd: "expectedEnd", apArrived: "arrived", apDelivered: "delivered", apReorder: "reorderDays" };
   Object.keys(ids).forEach(function(id){ var el = document.getElementById(id); if (el) el.value = (p && p[ids[id]]) || ""; });
   document.querySelectorAll('input[name="apBought"]').forEach(function(r){ r.checked = r.value === ((p && p.boughtBy) || "San"); });
+  var shotFile = document.getElementById("apShotFile"); if (shotFile) shotFile.value = "";
+  var shotStatus = document.getElementById("apShotStatus"); if (shotStatus) shotStatus.textContent = "";
+  var shot = document.getElementById("apShot"); if (shot) shot.open = false;
 }
 function readParcelFormExtras() {
   function v(id){ var el = document.getElementById(id); return el ? el.value.trim() : ""; }

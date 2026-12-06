@@ -253,6 +253,33 @@
     return out;
   }
 
+  // ---------- Optional: fill the Add Parcel form from one screenshot ----------
+  var SHORT_TO_CHIP = { "Beauty Care": "BEAUTY CARE PRODUCT", "Health Care": "HEALTHCARE PRODUCT", "Fashion Acc": "FASHION ACCESSORIES", "Elec. Appl.": "ELECTRICAL APPLIANCES",
+    "Garment": "GARMENT", "Kitchen": "KITCHENWARE", "Home": "HOME FITTINGS", "Printed": "PRINTED MATERIAL", "Others": "OTHERS" };
+  function setVal(id, v) { var e = $(id); if (e && v !== undefined && v !== null && v !== "") e.value = v; }
+  function setRadio(name, v) { var r = document.querySelector('input[name="' + name + '"][value="' + v + '"]'); if (r) r.checked = true; }
+  function fillForm(d) {
+    setVal("apTracking", d.tracking); setRadio("apPlatform", d.platform); setVal("apItem", d.item === "New Item" ? "" : d.item);
+    setVal("apQty", d.qty); setVal("apPrice", d.price); setVal("apStatus", d.status);
+    setRadio("apFor", d["for"]); if (d.boughtBy) setRadio("apBought", d.boughtBy);
+    setVal("apOrdered", d.ordered); setVal("apExpected", d.expected); setVal("apExpectedEnd", d.expectedEnd); setVal("apDelivered", d.delivered);
+    var chip = document.querySelector('.cat-chip[data-cat="' + (SHORT_TO_CHIP[d.category] || "OTHERS") + '"]'); if (chip && window.selectCat) selectCat(chip);
+  }
+  window.apReadShot = function () {
+    var f = $("apShotFile") && $("apShotFile").files[0], st = $("apShotStatus"), btn = $("apShotBtn");
+    if (!f) { st.textContent = "Choose a screenshot first."; return; }
+    if (!lsGet(KEY_STORE)) { st.textContent = "Add your Anthropic API key in Settings first."; return; }
+    btn.disabled = true; st.textContent = "Reading…";
+    fileBlock(f).then(function (b) { return callClaude([b], ""); }).then(function (recs) {
+      if (!recs.length) { st.textContent = "Nothing found in that image."; return; }
+      var d = recToDraft(recs[0]); fillForm(d);
+      var notes = d.warnings.slice();
+      if (d.dupOf) notes.unshift("a parcel with this tracking number already exists (#" + d.dupOf + ")");
+      if (recs.length > 1) notes.push(recs.length + " parcels were found — this filled the first; use Import for several");
+      st.textContent = "Filled in — check it before saving." + (notes.length ? " ⚠️ " + notes.join(" · ") : "");
+    }).catch(function (e) { st.textContent = "❌ " + e.message; }).then(function () { btn.disabled = false; });
+  };
+
   window.importReadFiles = function () {
     if (busy || !files.length) return;
     if (!lsGet(KEY_STORE)) { showToast("Add your Anthropic API key in Settings first", "danger"); $("impKeyWarn").style.display = "block"; return; }

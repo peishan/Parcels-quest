@@ -72,7 +72,7 @@
         var f = M.parseDateLoose(from.value); if (!f) { showToast("Pick a 'from' date or a quick option first", "warning"); return; }
         p.expected = f; var t = M.parseDateLoose(to.value); if (t && t !== f) p.expectedEnd = t; else delete p.expectedEnd;
         var o = M.parseDateLoose(ord.value); if (o && !p.ordered) p.ordered = o;
-        saved++; saveData(); next();
+        saved++; saveData(); if (window.questBump) questBump("eta", 1); next();
       } }),
       el("button", { "class": "btn", text: "Skip", onclick: next }),
       el("button", { "class": "btn", text: "No estimate", title: "Stop asking about this parcel", onclick: function () { p.noEta = true; saveData(); next(); } })

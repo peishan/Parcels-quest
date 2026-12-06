@@ -5,7 +5,7 @@
   var M = window.ParcelModel, R = window.ParcelReminders;
   var META_KEY = "parcelQuest_meta";
   var DONE_XP = 5, REVIEW_XP = 10;
-  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, notify: false, notifiedOn: "" };
+  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, q: null, notify: false, notifiedOn: "" };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, props, kids) {
@@ -31,11 +31,16 @@
     } catch (e) {}
   }
   function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {} }
+  // RPG layer (js/quests.js, js/rpg.js) keeps its state in the same saved settings so claims and opened chests sync between devices.
+  window.questState = function () { if (!meta.q) meta.q = window.ParcelQuests.newState(); return window.ParcelQuests.ensure(meta.q); };
+  window.persistMeta = saveMeta;
   function union(a, b) { var s = {}; (a || []).concat(b || []).forEach(function (x) { s[x] = 1; }); return Object.keys(s).sort(); }
 
   // Shared with Gist sync / JSON export (see app.js). Never includes API keys.
   window.getParcelMeta = function () {
-    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted };
+    var q = window.questState();
+    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted,
+             quests: { claimed: q.claimed, opened: q.opened, arcade: { played: q.arcade.played, best: q.arcade.best } } };
   };
   window.setParcelMeta = function (m, mergeOnly) {
     if (!m || typeof m !== "object") return;
@@ -43,6 +48,7 @@
     meta.reviewedWeeks = union(meta.reviewedWeeks, m.reviewedWeeks);
     meta.dismissed = Object.assign({}, m.dismissed || {}, meta.dismissed);
     meta.deleted = M.mergeTombstones(meta.deleted, m.deleted);
+    if (m.quests && window.ParcelQuests) { var seen = window.questState().seen; meta.q = window.ParcelQuests.mergeState(window.questState(), m.quests); if (seen) meta.q.seen = seen; }
     if (!mergeOnly) {
       meta.settings = Object.assign({}, meta.settings, m.settings || {});
       meta.saleCaps = Object.assign({}, meta.saleCaps, m.saleCaps || {});
@@ -90,7 +96,7 @@
     showToast(msg + " +" + n + " XP", "xp");
   }
   function markDone(r) {
-    meta.dismissed[r.key] = "done"; logActivity(); saveMeta();
+    meta.dismissed[r.key] = "done"; logActivity(); saveMeta(); if (window.questBump) questBump("cleared", 1);
     giveXP(DONE_XP, "✅ Cleared");
     renderToday();
   }
@@ -99,7 +105,7 @@
     var p = parcels.filter(function (x) { return x.id === r.parcelId; })[0];
     if (!p) return;
     p.status = "Delivered"; p.delivered = today();
-    logActivity(); saveMeta(); saveData(); renderAll();
+    logActivity(); saveMeta(); saveData(); if (window.questBump) questBump("cleared", 1); renderAll();
     giveXP(DONE_XP + 10, "📦 Received");
   }
   // The seller moved the estimate: replace it with a single new date.
@@ -111,7 +117,7 @@
     var iso = M.parseDateLoose(v);
     if (!iso) { showToast("Couldn't read that date — use YYYY-MM-DD or DD-MM-YYYY", "danger"); return; }
     p.expected = iso; delete p.expectedEnd;
-    logActivity(); saveMeta(); saveData(); renderAll();
+    logActivity(); saveMeta(); saveData(); if (window.questBump) { questBump("cleared", 1); questBump("eta", 1); } renderAll();
     showToast("📅 Estimate moved to " + iso, "success");
   }
   function snooze(r, days) {
@@ -217,7 +223,7 @@
     var isRevDay = new Date().getDay() === 0 || new Date().getDay() === 1;
     box.appendChild(el("div", { "class": "imp-actions" }, [
       el("button", { "class": "btn " + (reviewed ? "" : "btn-primary"), text: reviewed ? "✓ Week reviewed" : "✅ Mark week reviewed", disabled: reviewed,
-        onclick: function () { meta.reviewedWeeks.push(wk.start); logActivity(); saveMeta(); giveXP(REVIEW_XP, "📊 Week reviewed"); renderToday(); } }),
+        onclick: function () { meta.reviewedWeeks.push(wk.start); logActivity(); saveMeta(); giveXP(REVIEW_XP, "📊 Week reviewed"); if (window.questBump) questBump("reviews", 1); renderToday(); } }),
       isRevDay && !reviewed ? el("span", { "class": "imp-note", text: "Good day for a review." }) : null
     ]));
   }
