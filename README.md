@@ -6,14 +6,18 @@ Gamified Malaysian parcel tracker (Shopee / TikTok Shop / Lazada). Static site �
 - `index.html` – markup
 - `css/style.css` – styles
 - `js/app.js` – app logic, gamification, Gist sync
-- `js/seed.js` – starter parcels for a browser with no saved data (live data lives in `localStorage` / your Gist)
-- `js/model.js` – people options (For: San/Aisyah/Joel; Purchased by: San/KW Liang), date helpers, data sanitising (pure, tested)
+- `js/seed.js` – no personal data: empty on a fresh install, plus fake sample parcels for the welcome screen (live data lives in `localStorage` / your private Gist)
+- `js/model.js` – people options (For: San/Aisyah/Joel; Assisted by: San/KW Liang — who helped Aisyah place the order), date helpers, data sanitising (pure, tested)
 - `js/parse.js` – tracking-number parsing + import helpers (pure functions, unit-tested)
 - `js/reminders.js` – reminder rules, sale calendar, weekly review/streak, .ics export (pure, tested)
-- `js/today.js` – the Today page
+- `js/today.js` – the Today page (+ deletion records)
+- `js/sync.js` – Gist sync: pull, merge, push
+- `js/collect.js` – pickup run; `js/etaqueue.js` – add estimated dates queue
+- `js/quests.js` – the RPG rules: quests, rewards, chests, relics, party, loot rarity (pure, tested)
+- `js/rpg.js` – Quests page (Quest Log / Party / Loot / Arcade) and the Today quest strip; `js/games.js` – the four arcade games
 - `js/shell.js` – phone app shell: bottom tab bar, add sheet, More drawer
 - `js/importer.js` – Import modal: paste tracking numbers or read screenshots/receipts with Claude
-- `tests/*.test.js` – run all: `for t in tests/*.test.js; do node $t; done`
+- `tests/*.test.js` – run all: `for t in tests/*.test.js; do node $t; done`; `tests/fixture.js` makes synthetic parcels
 
 ## Tracking number rules (Shopee SPX)
 - `SPXMY…` is already the full tracking number — kept whole.
@@ -21,6 +25,8 @@ Gamified Malaysian parcel tracker (Shopee / TikTok Shop / Lazada). Static site �
 - TikTok: 15 digits starting `680`. Lazada: 12 digits starting `648`/`649`.
 
 ## AI import
+Besides the Import screen, the **Add parcel** form has an optional, collapsed "Fill from a screenshot" section that fills the form from one screenshot or PDF (check the values before saving).
+
 Settings → *AI Import* → paste an Anthropic API key. It is stored only in this browser's `localStorage` and sent only to `api.anthropic.com`; it is never part of exports or the Gist.
 
 ## Reminders (Today page)
@@ -34,11 +40,14 @@ Driven by optional dates on each parcel: **ordered**, **estimated delivery (from
 - Reminders cannot push while the app is closed (static site). Use **Add to calendar (.ics)** for real alerts; UIDs are stable so re-importing updates events.
 
 ## Privacy
-No receiver names or phone numbers are stored. People are just `For` (San / Aisyah / Joel) and `Purchased by` (San / KW Liang). Note: this repo is public and earlier commits contain the old receiver names.
+No receiver names or phone numbers are stored. People are just `For` (San / Aisyah / Joel) and `Assisted by` (San / KW Liang: who helped Aisyah order; payment is between Aisyah and that person). Note: this repo is public and earlier commits contain the old receiver names.
 
 ## Data safety
-- **Auto-sync from the Gist only adds** to this device (new parcels, more advanced statuses, empty fields). It never replaces or removes local data. It used to replace everything with the Gist copy, which wiped newer local parcels whenever the Gist was older.
-- **Automatic backups** (Settings → Backups): one per day, plus a safety copy before an auto-sync merge or Gist download, and whenever a save would shrink the list by 10+ parcels / 20%. Restore or download any of them. They live in this browser, so also use **Download backup file** now and then.
+- **Gist sync (Settings → Gist Sync → Auto-sync)**: on open and a few seconds after each change, the app pulls the Gist, adds what is missing here, applies deletions made on other devices, then uploads if the Gist differs. Merging only ever adds on this device, and a copy is saved first whenever it would change anything. The Gist also keeps every revision.
+- **Conflicts**: each parcel carries a last-edited stamp (`u`); the newer edit wins per parcel, ties break deterministically, so devices converge instead of overwriting each other.
+- **Deleted stays deleted**: deletions are recorded (a small list that syncs with the data), so a parcel removed on one device does not come back from the Gist. Adding it back later restores it.
+- **Escaping**: every user-controlled value is HTML-escaped before it reaches a template, ids and types are sanitised on load, and a Content-Security-Policy limits where the page can connect (GitHub and Anthropic only).
+- **Automatic backups** (Settings → Backups): one per day, plus a safety copy before a sync/merge/Gist download changes anything, and whenever a save would shrink the list by 10+ parcels / 20%. Restore or download any of them. They live in this browser, so also use **Download backup file** now and then.
 - The Gist keeps every uploaded revision (gist.github.com/<you>/<id>/revisions) — an older upload is also a backup.
 
 ## Restoring data
@@ -55,3 +64,16 @@ Settings → **Import & merge / Restore** (also in the Backups card):
 
 ## Long lists
 Parcels are shown **newest first** by default (sort picker: newest, oldest, price, soonest delivery; remembered per device). The pager has first / previous / a page picker / next / last, wraps around (◀ on page 1 goes to the last page), and is repeated under the list.
+
+## Daily flow
+- **Pickup run** (Today card or Pickup page): parcels with a pickup code or arrival date, grouped by branch and sorted by deadline; tick what you collected and mark them all Delivered in one tap.
+- **Add dates** (Today → missing-estimate note): steps through pending parcels that have no estimated delivery date, with quick "in 7/14/21/30 days" choices; "No estimate" stops asking about a parcel.
+- **First run**: a fresh install is empty and shows a welcome card (import, restore, or sample data).
+
+## Quests & the party (RPG layer)
+Playful RPG flavour, no story text. Hero names: San, Joel, Aisyah, KW Liang (class names are placeholders in `js/quests.js`).
+- **Quest Log** (⚔️ Quests): daily and weekly quests built from what you really do (clear errands, log or import parcels, chart estimated dates, pickup runs, the weekly review, landing parcels) plus long milestone chains (parcels logged, landed, tide streak, platforms, charted). Finished quests are **claimed** for XP; some also give a treasure chest.
+- **Loot**: chests hold cosmetic relics (24, five rarities); every delivered parcel is also a loot card, with rarity by price.
+- **Party**: each hero levels up as parcels are landed for them; KW Liang's card shows the orders he assisted.
+- **Arcade**: Triage Table, Platform Matcher, Price Hunter, Tracking Decoder — tap-first, full screen. Rewards match the labels; the first 3 wins per game per day pay in full, replays pay 25%, and arcade XP is capped at 150/day.
+- Claims and opened chests sync with the Gist (they only ever grow, so nothing can be claimed twice); daily/weekly counters stay on the device.

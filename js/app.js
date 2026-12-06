@@ -1,3 +1,4 @@
+var esc = ParcelModel.esc;   // HTML-escape every user-controlled value that goes into a template string
 let parcels = [];
 let priceHistory = [];
 let currentFilter = 'all';
@@ -6,17 +7,16 @@ let currentPage = 1;
 let perPage = 20;
 let currentModalId = null;
 let player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
-let activeGame = null;
 
 const LEVEL_TITLES = [
-  { level: 1, title: "Parcel Novice", subtitle: "Just getting started!" },
-  { level: 5, title: "Delivery Scout", subtitle: "Getting the hang of this!" },
-  { level: 10, title: "Package Hunter", subtitle: "No parcel escapes you!" },
-  { level: 20, title: "Logistics Ranger", subtitle: "Tracking master!" },
-  { level: 35, title: "Shipping Warlord", subtitle: "King of supply chain!" },
-  { level: 50, title: "Parcel Overlord", subtitle: "Legendary status!" },
-  { level: 75, title: "Supply Chain Deity", subtitle: "You ARE logistics." },
-  { level: 100, title: "Universal Courier", subtitle: "Transcendent mastery." }
+  { level: 1, title: "Fresh-Faced Recruit", subtitle: "Every legend starts with a first parcel." },
+  { level: 5, title: "Road Scout", subtitle: "You know where the couriers hide." },
+  { level: 10, title: "Cargo Ranger", subtitle: "No parcel escapes your quest log." },
+  { level: 20, title: "Quartermaster", subtitle: "The ledger bows to you." },
+  { level: 35, title: "Caravan Captain", subtitle: "A whole fleet of parcels answers your call." },
+  { level: 50, title: "Guildmaster of Goods", subtitle: "Sellers whisper your name." },
+  { level: 75, title: "Legend of the Last Mile", subtitle: "Doorsteps tremble." },
+  { level: 100, title: "Mythic Courier", subtitle: "Transcendent logistics." }
 ];
 
 const ACHIEVEMENTS = [
@@ -42,7 +42,7 @@ const ACHIEVEMENTS = [
   { id: "tiktok50", name: "TikTok Trend", desc: "50+ TikTok", icon: "🎵", condition: function(p){return p.filter(function(x){return x.platform==="TikTok"}).length>=50} },
   { id: "san20", name: "San's Stash", desc: "20+ for San", icon: "🧑", condition: function(p){return p.filter(function(x){return x.for==="San"}).length>=20} },
   { id: "aisyah50", name: "Aisyah's Empire", desc: "50+ for Aisyah", icon: "👧", condition: function(p){return p.filter(function(x){return x.for==="Aisyah"}).length>=50} },
-  { id: "gamer", name: "Quest Master", desc: "Play all 4 mini-games", icon: "🎮", condition: function(p){return player.gameXP>0} }
+  { id: "gamer", name: "Arcade Regular", desc: "Win all 4 arcade mini-games", icon: "🎮", condition: function(p){return !!(window.questState && Object.keys(questState().arcade.played).length >= 4)} }
 ];
 
 const STATUS_CYCLE = ["Pending","Scheduled","Delivered","Refunded","Cancelled","Consolidated"];
@@ -191,7 +191,7 @@ function normalizeCSVRow(row) {
     status: get(["Status"]).trim() || "Pending",
     remark: get(["Remark"]).trim(),
     for: get(["For"]).trim() || "San",
-    boughtBy: get(["Bought By", "BoughtBy", "Purchased By"]).trim(),
+    boughtBy: get(["Assisted By", "AssistedBy", "Bought By", "BoughtBy", "Purchased By"]).trim(),
     ordered: get(["Ordered", "Order Date"]).trim(),
     expected: get(["Expected", "Est Delivery From", "Promise Date"]).trim(),
     expectedEnd: get(["Expected To", "Est Delivery To"]).trim(),
@@ -225,7 +225,7 @@ function handleFileSelect(e) {
 
 function exportCSV() {
   if (parcels.length === 0) { showToast("No parcels to export", "warning"); return; }
-  var headers = ["#","Platform","Tracking","Category","Item Description","Qty","Price (RM)","Pickup Code","NUJ Cost","Status","Remark","For","Bought By","Ordered","Est Delivery From","Est Delivery To","Arrived","Delivered Date","Reorder Days"];
+  var headers = ["#","Platform","Tracking","Category","Item Description","Qty","Price (RM)","Pickup Code","NUJ Cost","Status","Remark","For","Assisted By","Ordered","Est Delivery From","Est Delivery To","Arrived","Delivered Date","Reorder Days"];
   function escape(s) { s = String(s || ""); if (s.indexOf(",") >= 0 || s.indexOf('"') >= 0 || s.indexOf("\n") >= 0) return '"' + s.replace(/"/g, '""') + '"'; return s; }
   var csv = headers.map(escape).join(",") + "\n";
   parcels.forEach(function(p) {
@@ -274,7 +274,8 @@ function dedupParcelIds() {
 }
 
 function saveData() {
-  try { ParcelModel.sanitizeParcels(parcels); } catch(e) {}
+  try { ParcelModel.sanitizeParcels(parcels); ParcelModel.sanitizePriceHistory(priceHistory); } catch(e) {}
+  try { if (window.reconcileDeletions) reconcileDeletions(); } catch(e) {}
   try { if (window.ParcelBackup) ParcelBackup.beforeSave(localStorage.getItem("parcelQuest_data"), parcels); } catch(e) {}
   try { localStorage.setItem("parcelQuest_data", JSON.stringify(parcels)); } catch(e) {}
   try { localStorage.setItem("parcelQuest_prices", JSON.stringify(priceHistory)); } catch(e) {}
@@ -306,23 +307,10 @@ function loadData() {
 }
 function clearAll() {
   if (!confirm("Clear ALL parcels? This cannot be undone.")) return;
-  parcels = []; priceHistory = []; player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
+  var wiped = parcels; parcels = []; priceHistory = []; player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
+  if (window.recordParcelDeletions) recordParcelDeletions(wiped);
   saveData(); renderAll();
   showToast("🗑️ All data cleared", "danger");
-}
-
-function resetToDefault() {
-  if (!confirm("Reset to default 214 parcels? This will REPLACE your current data.")) return;
-  parcels = JSON.parse(JSON.stringify(INITIAL_PARCELS));
-  // Fix any duplicate IDs in the default data
-  if (dedupParcelIds()) {
-    showToast("🔧 Fixed duplicate IDs in default data", "success");
-  }
-  priceHistory = [];
-  player = { level: 1, xp: 0, totalXP: 0, gameXP: 0 };
-  saveData();
-  renderAll();
-  showToast("🔄 Reset to default 214 parcels!", "success");
 }
 
 function countBy(key, arr) {
@@ -338,7 +326,7 @@ function renderBars(data, containerId, colorMap, total) {
     var label = entry[0], count = entry[1];
     var pct = (count / total * 100).toFixed(1);
     var color = colorMap[label] || "#6b7280";
-    return '<div class="bar-row"><span class="bar-label">' + label + '</span><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + color + '"></div></div><span class="bar-value">' + count + '</span></div>';
+    return '<div class="bar-row"><span class="bar-label">' + esc(label) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + pct + '%;background:' + esc(color) + '"></div></div><span class="bar-value">' + count + '</span></div>';
   }).join("");
 }
 function renderAchievements(containerId) {
@@ -460,7 +448,7 @@ function renderParcels() {
   updateSelect("platformFilter", platforms, "All Platforms");
   updateSelect("categoryFilter", categories, "All Categories");
   updateSelect("forFilter", receivers, "For: everyone");
-  if (document.getElementById("boughtFilter")) updateSelect("boughtFilter", ParcelModel.BOUGHT_OPTIONS.concat(["(not set)"]), "Bought by: anyone");
+  if (document.getElementById("boughtFilter")) updateSelect("boughtFilter", ParcelModel.BOUGHT_OPTIONS.concat(["(not set)"]), "Assisted by: anyone");
 
   var filtered = getFiltered();
   var totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
@@ -482,15 +470,15 @@ function renderParcels() {
   tbody.innerHTML = pageItems.map(function(p) {
     var statusClass = STATUS_COLORS[p.status] || "status-pending";
     var platformColor = PLATFORM_COLORS[p.platform] || "#888";
-    var itemEsc = p.item.replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    return '<tr onclick="openModal(' + p.id + ')" style="--pc:' + platformColor + '"><td class="col-id" style="color:var(--text-muted);font-weight:700;">' + p.id + '</td><td class="col-platform"><span class="platform-tag" style="color:' + platformColor + '">' + p.platform + '</span></td><td class="col-tracking"><span class="tracking-num">' + p.tracking + '</span></td><td class="col-item"><div class="item-desc" title="' + itemEsc + '">' + p.item + '</div></td><td class="col-qty">' + p.qty + '</td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + p.status + '</span></td><td class="col-for">' + p.for + '</td><td class="col-actions"><button class="btn" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();cycleStatusId(' + p.id + ')">🔄</button><button class="btn btn-danger" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();deleteId(' + p.id + ')">🗑️</button></td></tr>';
+    var itemEsc = esc(p.item);
+    return '<tr onclick="openModal(' + p.id + ')" style="--pc:' + platformColor + '"><td class="col-id" style="color:var(--text-muted);font-weight:700;">' + p.id + '</td><td class="col-platform"><span class="platform-tag" style="color:' + platformColor + '">' + esc(p.platform) + '</span></td><td class="col-tracking"><span class="tracking-num">' + esc(p.tracking) + '</span></td><td class="col-item"><div class="item-desc" title="' + itemEsc + '">' + itemEsc + '</div></td><td class="col-qty">' + p.qty + '</td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span></td><td class="col-for">' + esc(p.for) + '</td><td class="col-actions"><button class="btn" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();cycleStatusId(' + p.id + ')">🔄</button><button class="btn btn-danger" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();deleteId(' + p.id + ')">🗑️</button></td></tr>';
   }).join("");
 }
 function updateSelect(id, items, defaultLabel) {
   var sel = document.getElementById(id);
   if (!sel) return;
   var oldVal = sel.value;
-  sel.innerHTML = '<option value="">' + defaultLabel + '</option>' + items.map(function(v){return '<option value="' + v + '"' + (v===oldVal?' selected':'') + '>' + v + '</option>';}).join("");
+  sel.innerHTML = '<option value="">' + defaultLabel + '</option>' + items.map(function(v){return '<option value="' + esc(v) + '"' + (v===oldVal?' selected':'') + '>' + esc(v) + '</option>';}).join("");
   if (oldVal && items.indexOf(oldVal) >= 0) sel.value = oldVal;
 }
 function setFilter(status) { currentFilter = status; currentPage = 1; renderParcels(); }
@@ -593,7 +581,7 @@ function renderPickup() {
     } else if (p.for === "Joel") {
       branch = "📍 Branch not set";
     }
-    return '<tr onclick="openModal(' + p.id + ')"><td class="col-id">' + p.id + '</td><td class="col-code"><span class="pickup-code ' + codeClass + '">' + (p.pickupCode || "—") + '</span></td><td class="col-branch">' + branch + '</td><td class="col-platform">' + p.platform + '</td><td class="col-tracking"><span class="tracking-num">' + p.tracking + '</span></td><td class="col-item"><div class="item-desc">' + p.item + '</div></td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + p.status + '</span></td><td class="col-for">' + p.for + '</td></tr>';
+    return '<tr onclick="openModal(' + p.id + ')"><td class="col-id">' + p.id + '</td><td class="col-code"><span class="pickup-code ' + codeClass + '">' + esc(p.pickupCode || "—") + '</span></td><td class="col-branch">' + branch + '</td><td class="col-platform">' + esc(p.platform) + '</td><td class="col-tracking"><span class="tracking-num">' + esc(p.tracking) + '</span></td><td class="col-item"><div class="item-desc">' + esc(p.item) + '</div></td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span></td><td class="col-for">' + esc(p.for) + '</td></tr>';
   }).join("");
 }
 function setPickupFilter(filter) { currentPickupFilter = filter; renderPickup(); }
@@ -621,9 +609,9 @@ function renderPriceTracker() {
       var trendClass = 'trend-' + trend;
       var platformColor = PLATFORM_COLORS[latest.platform] || '#888';
       var maxPrice = Math.max.apply(null, entries.map(function(e){return e.price;}));
-      html += '<div class="price-card"><div class="price-card-header"><div><div class="price-card-title">' + latest.item + '</div><div class="price-trend ' + trendClass + '">' + trendIcon + ' RM ' + latest.price.toFixed(2) + (prev ? ' (was RM ' + prev.price.toFixed(2) + ')' : '') + '</div></div><span class="price-card-platform" style="background:' + platformColor + '20;color:' + platformColor + '">' + latest.platform + '</span></div><div class="price-history">' + entries.map(function(e, i) {
+      html += '<div class="price-card"><div class="price-card-header"><div><div class="price-card-title">' + esc(latest.item) + '</div><div class="price-trend ' + trendClass + '">' + trendIcon + ' RM ' + latest.price.toFixed(2) + (prev ? ' (was RM ' + prev.price.toFixed(2) + ')' : '') + '</div></div><span class="price-card-platform" style="background:' + platformColor + '20;color:' + platformColor + '">' + esc(latest.platform) + '</span></div><div class="price-history">' + entries.map(function(e, i) {
         var h = maxPrice > 0 ? (e.price / maxPrice * 100) : 4;
-        return '<div class="price-bar ' + (i === entries.length-1 ? 'current' : '') + '" style="height:' + Math.max(4, h) + '%" title="RM ' + e.price.toFixed(2) + ' on ' + e.date + '"></div>';
+        return '<div class="price-bar ' + (i === entries.length-1 ? 'current' : '') + '" style="height:' + Math.max(4, h) + '%" title="RM ' + e.price.toFixed(2) + ' on ' + esc(e.date) + '"></div>';
       }).join('') + '</div></div>';
     }
     html += '</div>';
@@ -646,11 +634,11 @@ function renderPriceTracker() {
       var prices = platforms.map(function(pl){return {platform: pl, price: itemPlatforms[k][pl].price};});
       prices.sort(function(a,b){return a.price-b.price;});
       var cheapest = prices[0];
-      crossHtml += '<div class="price-card" style="margin-bottom:10px;"><div class="price-card-header"><div class="price-card-title">' + itemPlatforms[k][platforms[0]].item.substring(0, 40) + '</div></div>';
+      crossHtml += '<div class="price-card" style="margin-bottom:10px;"><div class="price-card-header"><div class="price-card-title">' + esc(itemPlatforms[k][platforms[0]].item.substring(0, 40)) + '</div></div>';
       crossHtml += '<div style="font-size:0.8rem;">' + prices.map(function(p) {
         var isBest = p.platform === cheapest.platform;
         var color = PLATFORM_COLORS[p.platform] || '#888';
-        return '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:' + color + ';font-weight:600;">' + p.platform + '</span><span>' + (isBest ? '✅ ' : '') + 'RM ' + p.price.toFixed(2) + '</span></div>';
+        return '<div style="display:flex;justify-content:space-between;padding:3px 0;"><span style="color:' + color + ';font-weight:600;">' + esc(p.platform) + '</span><span>' + (isBest ? '✅ ' : '') + 'RM ' + p.price.toFixed(2) + '</span></div>';
       }).join('') + '</div></div>';
     }
   }
@@ -909,10 +897,10 @@ function showPriceMatches() {
   html += '<div style="max-height:300px;overflow-y:auto;">';
   matches.forEach(function(m) {
     html += '<div style="padding:10px;margin-bottom:8px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:border-color 0.2s;" onmouseover="this.style.borderColor=\'var(--accent)\'" onmouseout="this.style.borderColor=\'var(--border)\'">';
-    html += '<div style="font-weight:700;font-size:0.9rem;">' + m.name + '</div>';
-    html += '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;font-style:italic;">Keywords: ' + m.keywords + '</div>';
+    html += '<div style="font-weight:700;font-size:0.9rem;">' + esc(m.name) + '</div>';
+    html += '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px;font-style:italic;">Keywords: ' + esc(m.keywords) + '</div>';
     html += '<div style="font-size:0.78rem;color:var(--text-secondary);margin-top:3px;">';
-    html += m.count + ' orders across ' + m.platforms + ' | Per-unit: ' + m.priceRange;
+    html += esc(m.count) + ' orders across ' + esc(m.platforms) + ' | Per-unit: ' + esc(m.priceRange);
     html += '</div></div>';
   });
   html += '</div>';
@@ -1007,7 +995,7 @@ function renderNUJHistory() {
   var html = '<div style="margin-bottom:12px;"><strong>Average NUJ Cost by Platform:</strong></div>';
   for (var pl in platformCosts) {
     var avg = platformCosts[pl] / platformCounts[pl];
-    html += '<div class="bar-row"><span class="bar-label">' + pl + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, avg * 5) + '%;background:' + (PLATFORM_COLORS[pl] || '#888') + '"></div></div><span class="bar-value">$' + avg.toFixed(2) + '</span></div>';
+    html += '<div class="bar-row"><span class="bar-label">' + esc(pl) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.min(100, avg * 5) + '%;background:' + (PLATFORM_COLORS[pl] || '#888') + '"></div></div><span class="bar-value">$' + avg.toFixed(2) + '</span></div>';
   }
   // Average by qty range
   html += '<div style="margin:16px 0 12px;"><strong>Average by Quantity:</strong></div>';
@@ -1023,281 +1011,7 @@ function renderNUJHistory() {
   if (el) el.innerHTML = html;
 }
 
-// ===================== SIDE QUESTS =====================
-function startSortGame() {
-  if (activeGame) return;
-  activeGame = 'sort';
-  document.getElementById('questSorter').classList.add('playing');
-  var area = document.getElementById('sortGameArea');
-  area.style.display = 'block';
-
-  var statuses = ['Pending', 'Delivered', 'Scheduled'];
-  var parcelsToSort = [];
-  for (var i = 0; i < 8; i++) {
-    var st = statuses[Math.floor(Math.random() * statuses.length)];
-    parcelsToSort.push({id: i, name: 'Parcel #' + (i+1), status: st});
-  }
-
-  var score = 0;
-  var total = parcelsToSort.length;
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Sort the parcels!</strong> Drag or click to move.</div>' +
-    '<div class="sort-game"><div class="sort-belt" id="sortBelt">' + parcelsToSort.map(function(p) {
-      return '<div class="sort-parcel" data-status="' + p.status + '" id="sort-' + p.id + '" draggable="true" onclick="moveParcel(this)">' + p.name + '</div>';
-    }).join('') + '</div>' +
-    '<div style="display:flex;gap:10px;">' +
-    '<div class="sort-bin" data-target="Pending"><div class="sort-bin-label">⏳ Pending</div><div class="bin-contents" id="bin-Pending"></div></div>' +
-    '<div class="sort-bin" data-target="Delivered"><div class="sort-bin-label">✅ Delivered</div><div class="bin-contents" id="bin-Delivered"></div></div>' +
-    '<div class="sort-bin" data-target="Scheduled"><div class="sort-bin-label">📅 Scheduled</div><div class="bin-contents" id="bin-Scheduled"></div></div>' +
-    '</div>' +
-    '<div style="text-align:center;margin-top:10px;font-size:1.2rem;font-weight:800;" id="sortScore">Score: 0 / ' + total + '</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopSortGame()">Stop Game</button></div></div>';
-
-  // Drag and drop
-  var dragged = null;
-  area.querySelectorAll('.sort-parcel').forEach(function(el) {
-    el.addEventListener('dragstart', function(e) { dragged = el; });
-  });
-  area.querySelectorAll('.sort-bin').forEach(function(bin) {
-    bin.addEventListener('dragover', function(e) { e.preventDefault(); });
-    bin.addEventListener('drop', function(e) {
-      e.preventDefault();
-      if (dragged) {
-        var target = bin.dataset.target;
-        var correct = dragged.dataset.status === target;
-        if (correct) {
-          bin.querySelector('.bin-contents').appendChild(dragged);
-          dragged.style.pointerEvents = 'none';
-          dragged.style.opacity = '0.6';
-          score++;
-          document.getElementById('sortScore').textContent = 'Score: ' + score + ' / ' + total;
-          if (score === total) {
-            player.gameXP += 50;
-            saveData(); updateLevel();
-            showToast('🎉 Parcel Sorter complete! +50 XP', 'xp');
-            setTimeout(stopSortGame, 1500);
-          }
-        } else {
-          bin.classList.add('wrong');
-          setTimeout(function(){bin.classList.remove('wrong');}, 500);
-        }
-        dragged = null;
-      }
-    });
-  });
-}
-function moveParcel(el) {
-  if (!activeGame || activeGame !== 'sort') return;
-  var status = el.dataset.status;
-  var bin = document.getElementById('bin-' + status);
-  if (bin && bin.querySelector('.bin-contents')) {
-    bin.querySelector('.bin-contents').appendChild(el);
-    el.style.pointerEvents = 'none';
-    el.style.opacity = '0.6';
-    var scoreEl = document.getElementById('sortScore');
-    if (scoreEl) {
-      var parts = scoreEl.textContent.match(/\d+/g);
-      var score = parseInt(parts[0]) + 1;
-      var total = parseInt(parts[1]);
-      scoreEl.textContent = 'Score: ' + score + ' / ' + total;
-      if (score === total) {
-        player.gameXP += 50;
-        saveData(); updateLevel();
-        showToast('🎉 Parcel Sorter complete! +50 XP', 'xp');
-        setTimeout(stopSortGame, 1500);
-      }
-    }
-  }
-}
-function stopSortGame() {
-  activeGame = null;
-  document.getElementById('questSorter').classList.remove('playing');
-  document.getElementById('sortGameArea').style.display = 'none';
-}
-
-function startMemoryGame() {
-  if (activeGame) return;
-  activeGame = 'memory';
-  document.getElementById('questMemory').classList.add('playing');
-  var area = document.getElementById('memoryGameArea');
-  area.style.display = 'block';
-
-  var platforms = ['📦', '📦', '🛒', '🛒', '🍊', '🍊', '🎵', '🎵', '💄', '💄', '💊', '💊'];
-  // Shuffle
-  for (var i = platforms.length - 1; i > 0; i--) {
-    var j = Math.floor(Math.random() * (i + 1));
-    var temp = platforms[i]; platforms[i] = platforms[j]; platforms[j] = temp;
-  }
-
-  var flipped = [];
-  var matched = 0;
-  var moves = 0;
-  var canFlip = true;
-
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Match the platforms!</strong></div>' +
-    '<div class="memory-grid" id="memoryGrid"></div>' +
-    '<div style="text-align:center;margin-top:10px;font-size:1.2rem;font-weight:800;" id="memoryScore">Matches: 0 / 6</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopMemoryGame()">Stop Game</button></div>';
-
-  var grid = document.getElementById('memoryGrid');
-  platforms.forEach(function(icon, idx) {
-    var card = document.createElement('div');
-    card.className = 'memory-card';
-    card.dataset.icon = icon;
-    card.dataset.idx = idx;
-    card.textContent = '❓';
-    card.onclick = function() {
-      if (!canFlip || card.classList.contains('flipped') || card.classList.contains('matched')) return;
-      card.classList.add('flipped');
-      card.textContent = icon;
-      flipped.push(card);
-      if (flipped.length === 2) {
-        moves++;
-        canFlip = false;
-        if (flipped[0].dataset.icon === flipped[1].dataset.icon) {
-          flipped[0].classList.add('matched');
-          flipped[1].classList.add('matched');
-          matched++;
-          document.getElementById('memoryScore').textContent = 'Matches: ' + matched + ' / 6';
-          flipped = [];
-          canFlip = true;
-          if (matched === 6) {
-            player.gameXP += 30;
-            saveData(); updateLevel();
-            showToast('🎉 Platform Matcher complete! +30 XP', 'xp');
-            setTimeout(stopMemoryGame, 1500);
-          }
-        } else {
-          setTimeout(function() {
-            flipped[0].classList.remove('flipped');
-            flipped[1].classList.remove('flipped');
-            flipped[0].textContent = '❓';
-            flipped[1].textContent = '❓';
-            flipped = [];
-            canFlip = true;
-          }, 800);
-        }
-      }
-    };
-    grid.appendChild(card);
-  });
-}
-function stopMemoryGame() {
-  activeGame = null;
-  document.getElementById('questMemory').classList.remove('playing');
-  document.getElementById('memoryGameArea').style.display = 'none';
-}
-
-function startClickerGame() {
-  if (activeGame) return;
-  activeGame = 'clicker';
-  document.getElementById('questClicker').classList.add('playing');
-  var area = document.getElementById('clickerGameArea');
-  area.style.display = 'block';
-
-  var score = 0;
-  var timeLeft = 15;
-  var targets = ['💰', '📦', '💎', '🎁', '🔥'];
-  var values = [10, 5, 20, 15, 25];
-
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Click the best deals!</strong></div>' +
-    '<div class="clicker-score" id="clickerScore">Score: 0</div>' +
-    '<div class="clicker-timer" id="clickerTimer">Time: 15s</div>' +
-    '<div class="clicker-target" id="clickerTarget">📦</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopClickerGame()">Stop Game</button></div>';
-
-  var targetEl = document.getElementById('clickerTarget');
-  var scoreEl = document.getElementById('clickerScore');
-  var timerEl = document.getElementById('clickerTimer');
-
-  function spawnTarget() {
-    var idx = Math.floor(Math.random() * targets.length);
-    targetEl.textContent = targets[idx];
-    targetEl.dataset.value = values[idx];
-    targetEl.style.transform = 'scale(' + (0.8 + Math.random() * 0.4) + ')';
-    targetEl.style.filter = 'hue-rotate(' + Math.random() * 360 + 'deg)';
-  }
-  spawnTarget();
-
-  targetEl.onclick = function() {
-    score += parseInt(targetEl.dataset.value);
-    scoreEl.textContent = 'Score: ' + score;
-    spawnTarget();
-  };
-
-  var timer = setInterval(function() {
-    timeLeft--;
-    timerEl.textContent = 'Time: ' + timeLeft + 's';
-    if (timeLeft <= 0) {
-      clearInterval(timer);
-      var bonus = Math.floor(score / 10);
-      player.gameXP += bonus;
-      saveData(); updateLevel();
-      showToast('🎉 Price Hunter complete! +' + bonus + ' XP', 'xp');
-      setTimeout(stopClickerGame, 2000);
-    }
-  }, 1000);
-  window.clickTimer = timer;
-}
-function stopClickerGame() {
-  if (window.clickTimer) clearInterval(window.clickTimer);
-  activeGame = null;
-  document.getElementById('questClicker').classList.remove('playing');
-  document.getElementById('clickerGameArea').style.display = 'none';
-}
-
-function startDecoderGame() {
-  if (activeGame) return;
-  activeGame = 'decoder';
-  document.getElementById('questDecoder').classList.add('playing');
-  var area = document.getElementById('decoderGameArea');
-  area.style.display = 'block';
-
-  var trackingSamples = parcels.slice(0, 10).map(function(p){return p.tracking;});
-  if (trackingSamples.length === 0) trackingSamples = ['ABC123', 'XYZ789', 'DEF456', 'GHI012'];
-  var current = trackingSamples[Math.floor(Math.random() * trackingSamples.length)];
-  var scrambled = current.split('').sort(function(){return 0.5 - Math.random();}).join('');
-  var timeLeft = 20;
-  var solved = false;
-
-  area.innerHTML = '<div style="text-align:center;margin-bottom:10px;"><strong>Unscramble the tracking number!</strong></div>' +
-    '<div style="font-family:monospace;font-size:1.5rem;font-weight:800;text-align:center;padding:15px;background:var(--bg);border-radius:10px;letter-spacing:3px;" id="decoderScrambled">' + scrambled + '</div>' +
-    '<div style="text-align:center;margin:10px 0;"><input type="text" id="decoderInput" placeholder="Type the tracking number..." style="padding:10px 14px;font-size:1rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);width:80%;max-width:300px;" onkeyup="checkDecoder(event)"></div>' +
-    '<div class="clicker-timer" id="decoderTimer">Time: 20s</div>' +
-    '<div style="text-align:center;"><button class="btn btn-danger" onclick="stopDecoderGame()">Stop Game</button></div>';
-
-  document.getElementById('decoderInput').focus();
-  window.decoderAnswer = current;
-
-  var timer = setInterval(function() {
-    timeLeft--;
-    var elTimer = document.getElementById('decoderTimer');
-    if (elTimer) elTimer.textContent = 'Time: ' + timeLeft + 's';
-    if (timeLeft <= 0 && !solved) {
-      clearInterval(timer);
-      showToast('⏰ Time up! Answer was: ' + current, 'danger');
-      setTimeout(stopDecoderGame, 2000);
-    }
-  }, 1000);
-  window.decoderTimer = timer;
-}
-function checkDecoder(e) {
-  if (e.key === 'Enter') {
-    var input = document.getElementById('decoderInput').value.trim();
-    if (input === window.decoderAnswer) {
-      if (window.decoderTimer) clearInterval(window.decoderTimer);
-      player.gameXP += 25;
-      saveData(); updateLevel();
-      showToast('🎉 Tracking Decoder complete! +25 XP', 'xp');
-      setTimeout(stopDecoderGame, 1500);
-    }
-  }
-}
-function stopDecoderGame() {
-  if (window.decoderTimer) clearInterval(window.decoderTimer);
-  activeGame = null;
-  document.getElementById('questDecoder').classList.remove('playing');
-  document.getElementById('decoderGameArea').style.display = 'none';
-}
+// (The arcade mini-games now live in js/games.js; quests, party and loot in js/quests.js and js/rpg.js.)
 
 // ===================== MODAL ACTIONS =====================
 function openModal(id) {
@@ -1306,22 +1020,22 @@ function openModal(id) {
   if (!p) return;
   var content = document.getElementById("modalContent");
   content.innerHTML =
-    '<div class="modal-row"><span class="modal-label">Platform</span><span class="modal-value">' + p.platform + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Tracking</span><span class="modal-value" style="font-family:monospace;font-size:0.8rem;">' + p.tracking + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Category</span><span class="modal-value">' + p.category + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Item</span><span class="modal-value">' + p.item + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Platform</span><span class="modal-value">' + esc(p.platform) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Tracking</span><span class="modal-value" style="font-family:monospace;font-size:0.8rem;">' + esc(p.tracking) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Category</span><span class="modal-value">' + esc(p.category) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Item</span><span class="modal-value">' + esc(p.item) + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Quantity</span><span class="modal-value">' + p.qty + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Price (RM)</span><span class="modal-value">' + p.price.toFixed(2) + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Pickup Code</span><span class="modal-value">' + (p.pickupCode || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Pickup Code</span><span class="modal-value">' + esc(p.pickupCode || '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">NUJ Cost</span><span class="modal-value">' + (p.nujCost ? p.nujCost.toFixed(2) : '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Status</span><span class="modal-value"><span class="status-badge ' + (STATUS_COLORS[p.status]||'status-pending') + '">' + p.status + '</span></span></div>' +
-    '<div class="modal-row"><span class="modal-label">Remark</span><span class="modal-value">' + (p.remark || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">For</span><span class="modal-value">' + p.for + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Purchased by</span><span class="modal-value">' + (p.boughtBy || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Ordered</span><span class="modal-value">' + (p.ordered || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Estimated delivery</span><span class="modal-value">' + (p.expected ? p.expected + (p.expectedEnd ? ' to ' + p.expectedEnd : '') : '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Arrived at branch</span><span class="modal-value">' + (p.arrived || '-') + '</span></div>' +
-    '<div class="modal-row"><span class="modal-label">Delivered</span><span class="modal-value">' + (p.delivered || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Status</span><span class="modal-value"><span class="status-badge ' + (STATUS_COLORS[p.status]||'status-pending') + '">' + esc(p.status) + '</span></span></div>' +
+    '<div class="modal-row"><span class="modal-label">Remark</span><span class="modal-value">' + esc(p.remark || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">For</span><span class="modal-value">' + esc(p.for) + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Assisted by</span><span class="modal-value">' + esc(p.boughtBy || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Ordered</span><span class="modal-value">' + esc(p.ordered || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Estimated delivery</span><span class="modal-value">' + esc(p.expected ? p.expected + (p.expectedEnd ? ' to ' + p.expectedEnd : '') : '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Arrived at branch</span><span class="modal-value">' + esc(p.arrived || '-') + '</span></div>' +
+    '<div class="modal-row"><span class="modal-label">Delivered</span><span class="modal-value">' + esc(p.delivered || '-') + '</span></div>' +
     '<div class="modal-row"><span class="modal-label">Reorder after</span><span class="modal-value">' + (p.reorderDays ? p.reorderDays + ' days' : '-') + '</span></div>';
   document.getElementById("modal").classList.add("show");
 }
@@ -1379,15 +1093,20 @@ function editCurrent() {
 }
 function deleteId(id) {
   if (!confirm("Delete parcel #" + id + "?")) return;
+  var gone = parcels.filter(function(p){return p.id === id;});
   parcels = parcels.filter(function(p){return p.id !== id;});
+  if (window.recordParcelDeletions) recordParcelDeletions(gone);
   saveData(); renderAll();
   showToast("Parcel #" + id + " deleted", "danger");
 }
-// Fields added with the reminders update: purchased-by, dates, reorder interval.
+// Fields added with the reminders update: assisted-by (who helped order it), dates, reorder interval.
 function setParcelFormExtras(p) {
   var ids = { apOrdered: "ordered", apExpected: "expected", apExpectedEnd: "expectedEnd", apArrived: "arrived", apDelivered: "delivered", apReorder: "reorderDays" };
   Object.keys(ids).forEach(function(id){ var el = document.getElementById(id); if (el) el.value = (p && p[ids[id]]) || ""; });
   document.querySelectorAll('input[name="apBought"]').forEach(function(r){ r.checked = r.value === ((p && p.boughtBy) || "San"); });
+  var shotFile = document.getElementById("apShotFile"); if (shotFile) shotFile.value = "";
+  var shotStatus = document.getElementById("apShotStatus"); if (shotStatus) shotStatus.textContent = "";
+  var shot = document.getElementById("apShot"); if (shot) shot.open = false;
 }
 function readParcelFormExtras() {
   function v(id){ var el = document.getElementById(id); return el ? el.value.trim() : ""; }
@@ -1756,6 +1475,7 @@ function mergeFromGist() {
 }
 
 function autoSyncFromGist() {
+  if (window.syncNow) { window.syncNow(false); return; }   // js/sync.js: pull, merge, push
   try {
     var autoSync = localStorage.getItem("parcelQuest_autoSync");
     var gistId = localStorage.getItem("parcelQuest_gistId");
@@ -1814,12 +1534,12 @@ function findDuplicates() {
   html += '<div style="max-height:300px;overflow-y:auto;">';
   duplicates.forEach(function(dup, idx) {
     html += '<div style="padding:10px;margin-bottom:8px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-sm);">';
-    html += '<div style="font-weight:700;color:var(--danger);margin-bottom:6px;">#' + (idx+1) + '. Tracking: <span style="font-family:monospace;">' + dup.tracking + '</span></div>';
+    html += '<div style="font-weight:700;color:var(--danger);margin-bottom:6px;">#' + (idx+1) + '. Tracking: <span style="font-family:monospace;">' + esc(dup.tracking) + '</span></div>';
     dup.parcels.forEach(function(p) {
       var statusClass = STATUS_COLORS[p.status] || "status-pending";
       html += '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);">';
-      html += '<span>Parcel #' + p.id + ' — ' + p.item.substring(0,40) + (p.item.length>40?"...":"") + '</span>';
-      html += '<span class="status-badge ' + statusClass + '">' + p.status + '</span>';
+      html += '<span>Parcel #' + p.id + ' — ' + esc(p.item.substring(0,40)) + (p.item.length>40?"...":"") + '</span>';
+      html += '<span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span>';
       html += '</div>';
     });
     html += '</div>';
@@ -1848,7 +1568,8 @@ function removeDuplicatePrompt() {
   var idx = parcels.findIndex(function(p){return p.id === deleteId && p.tracking === tracking;});
   if (idx < 0) { showToast("❌ Parcel #" + deleteId + " not found with that tracking number", "danger"); return; }
   if (confirm("Are you sure you want to delete Parcel #" + deleteId + "?")) {
-    parcels.splice(idx, 1);
+    var removedOne = parcels.splice(idx, 1);
+    if (window.recordParcelDeletions) recordParcelDeletions(removedOne);
     saveData(); renderAll();
     showToast("🗑️ Parcel #" + deleteId + " deleted. Remaining with this tracking: " + (matches.length-1), "success");
   }

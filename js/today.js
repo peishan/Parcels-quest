@@ -5,7 +5,7 @@
   var M = window.ParcelModel, R = window.ParcelReminders;
   var META_KEY = "parcelQuest_meta";
   var DONE_XP = 5, REVIEW_XP = 10;
-  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, notify: false, notifiedOn: "" };
+  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, q: null, notify: false, notifiedOn: "" };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, props, kids) {
@@ -31,22 +31,46 @@
     } catch (e) {}
   }
   function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {} }
+  // RPG layer (js/quests.js, js/rpg.js) keeps its state in the same saved settings so claims and opened chests sync between devices.
+  window.questState = function () { if (!meta.q) meta.q = window.ParcelQuests.newState(); return window.ParcelQuests.ensure(meta.q); };
+  window.persistMeta = saveMeta;
   function union(a, b) { var s = {}; (a || []).concat(b || []).forEach(function (x) { s[x] = 1; }); return Object.keys(s).sort(); }
 
   // Shared with Gist sync / JSON export (see app.js). Never includes API keys.
   window.getParcelMeta = function () {
-    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed };
+    var q = window.questState();
+    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted,
+             quests: { claimed: q.claimed, opened: q.opened, arcade: { played: q.arcade.played, best: q.arcade.best } } };
   };
   window.setParcelMeta = function (m, mergeOnly) {
     if (!m || typeof m !== "object") return;
     meta.activityWeeks = union(meta.activityWeeks, m.activityWeeks);
     meta.reviewedWeeks = union(meta.reviewedWeeks, m.reviewedWeeks);
     meta.dismissed = Object.assign({}, m.dismissed || {}, meta.dismissed);
+    meta.deleted = M.mergeTombstones(meta.deleted, m.deleted);
+    if (m.quests && window.ParcelQuests) { var seen = window.questState().seen; meta.q = window.ParcelQuests.mergeState(window.questState(), m.quests); if (seen) meta.q.seen = seen; }
     if (!mergeOnly) {
       meta.settings = Object.assign({}, meta.settings, m.settings || {});
       meta.saleCaps = Object.assign({}, meta.saleCaps, m.saleCaps || {});
     }
     saveMeta();
+  };
+
+  // ---------------------------------------------------------------- deletion records (so a deleted parcel stays deleted on every device)
+  window.getTombstones = function () { return meta.deleted; };
+  /** Call AFTER removing parcels from the list. A key is only recorded if no remaining parcel shares it (duplicates). */
+  window.recordParcelDeletions = function (removed) {
+    var have = {}, n = 0;
+    parcels.forEach(function (q) { have[M.deletionKey(q)] = 1; });
+    (removed || []).forEach(function (p) { var k = M.deletionKey(p); if (!have[k]) { meta.deleted[k] = { t: Date.now(), d: true }; n++; } });
+    if (n) saveMeta();
+  };
+  /** Another device deleted these: drop them here too. Returns how many were removed. */
+  window.applyRemoteDeletions = function () { var n = M.applyTombstones(parcels, meta.deleted); return n; };
+  /** Parcels present locally override older "deleted" records (they were added back); also forget year-old records. */
+  window.reconcileDeletions = function () {
+    var n = M.reconcileTombstones(meta.deleted, parcels, Date.now()); M.pruneTombstones(meta.deleted, Date.now(), 365);
+    if (n) saveMeta();
   };
 
   // ---------------------------------------------------------------- weekly streak
@@ -72,7 +96,7 @@
     showToast(msg + " +" + n + " XP", "xp");
   }
   function markDone(r) {
-    meta.dismissed[r.key] = "done"; logActivity(); saveMeta();
+    meta.dismissed[r.key] = "done"; logActivity(); saveMeta(); if (window.questBump) questBump("cleared", 1);
     giveXP(DONE_XP, "✅ Cleared");
     renderToday();
   }
@@ -81,7 +105,7 @@
     var p = parcels.filter(function (x) { return x.id === r.parcelId; })[0];
     if (!p) return;
     p.status = "Delivered"; p.delivered = today();
-    logActivity(); saveMeta(); saveData(); renderAll();
+    logActivity(); saveMeta(); saveData(); if (window.questBump) questBump("cleared", 1); renderAll();
     giveXP(DONE_XP + 10, "📦 Received");
   }
   // The seller moved the estimate: replace it with a single new date.
@@ -93,7 +117,7 @@
     var iso = M.parseDateLoose(v);
     if (!iso) { showToast("Couldn't read that date — use YYYY-MM-DD or DD-MM-YYYY", "danger"); return; }
     p.expected = iso; delete p.expectedEnd;
-    logActivity(); saveMeta(); saveData(); renderAll();
+    logActivity(); saveMeta(); saveData(); if (window.questBump) { questBump("cleared", 1); questBump("eta", 1); } renderAll();
     showToast("📅 Estimate moved to " + iso, "success");
   }
   function snooze(r, days) {
@@ -146,7 +170,7 @@
     all.forEach(function (r) {
       var actions = el("div", { "class": "td-actions" });
       if (r.parcelId) actions.appendChild(el("button", { "class": "btn", text: "Open", onclick: function () { openModal(r.parcelId); } }));
-      if (r.type === "noeta") actions.appendChild(el("button", { "class": "btn", text: "Show parcels", onclick: function () { showSection("parcels"); } }));
+      if (r.type === "noeta") actions.appendChild(el("button", { "class": "btn btn-primary", text: "Add dates", onclick: function () { openEtaQueue(); } }));
       if (r.type === "promise" && r.parcelId) {
         actions.appendChild(el("button", { "class": "btn", text: "📅 New ETA", title: "The seller gave a new estimated date", onclick: function () { newEta(r); } }));
         actions.appendChild(el("button", { "class": "btn btn-primary", text: "📦 Got it", title: "Mark as received today", onclick: function () { gotIt(r); } }));
@@ -162,6 +186,7 @@
       ]));
     });
 
+    var wc = $("welcomeCard"); if (wc) wc.style.display = parcels.length ? "none" : "";
     renderSales(td);
     renderWeekly(wk, td);
     renderSettingsCard(s);
@@ -198,7 +223,7 @@
     var isRevDay = new Date().getDay() === 0 || new Date().getDay() === 1;
     box.appendChild(el("div", { "class": "imp-actions" }, [
       el("button", { "class": "btn " + (reviewed ? "" : "btn-primary"), text: reviewed ? "✓ Week reviewed" : "✅ Mark week reviewed", disabled: reviewed,
-        onclick: function () { meta.reviewedWeeks.push(wk.start); logActivity(); saveMeta(); giveXP(REVIEW_XP, "📊 Week reviewed"); renderToday(); } }),
+        onclick: function () { meta.reviewedWeeks.push(wk.start); logActivity(); saveMeta(); giveXP(REVIEW_XP, "📊 Week reviewed"); if (window.questBump) questBump("reviews", 1); renderToday(); } }),
       isRevDay && !reviewed ? el("span", { "class": "imp-note", text: "Good day for a review." }) : null
     ]));
   }
@@ -230,6 +255,15 @@
       } })
     ]));
   }
+
+  // ---------------------------------------------------------------- first run
+  window.loadDemoData = function () {
+    if (parcels.length && !confirm("Add the sample parcels to your " + parcels.length + " real ones?")) return;
+    var demo = (typeof buildDemoParcels === "function") ? buildDemoParcels() : [];
+    var maxId = parcels.reduce(function (m, p) { return Math.max(m, p.id); }, 0);
+    demo.forEach(function (p) { p.id = ++maxId; parcels.push(p); });
+    saveData(); renderAll(); showToast("Sample parcels added — they are marked \"demo\"; delete them whenever you like", "info");
+  };
 
   // ---------------------------------------------------------------- calendar export
   window.exportReminderCalendar = function () {

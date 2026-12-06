@@ -121,7 +121,7 @@
     });
 
     // 6) Data-quality nudge: active parcels with no estimated delivery date can never remind you
-    var noEta = (parcels || []).filter(function (p) { return ACTIVE[p.status] && !p.expected; }).length;
+    var noEta = (parcels || []).filter(function (p) { return ACTIVE[p.status] && !p.expected && !p.noEta; }).length;
     if (noEta) out.push({
       key: "noeta:" + noEta, type: "noeta", parcelId: null, due: today, daysLeft: 0, severity: "low", icon: "\uD83D\uDDD3\uFE0F",
       title: noEta + " pending/scheduled parcel" + (noEta === 1 ? " has" : "s have") + " no estimated delivery date",
@@ -182,7 +182,7 @@
     (parcels || []).forEach(function (p) {
       if (inWeek(p.ordered) && p.status !== "Cancelled" && p.status !== "Refunded") { ordered++; spend += +p.price || 0; }
       if (inWeek(p.delivered) && p.status === "Delivered") landed++;
-      if (ACTIVE[p.status] && !p.expected) undated++;
+      if (ACTIVE[p.status] && !p.expected && !p.noEta) undated++;
     });
     spend = Math.round(spend * 100) / 100;
     var stuck = buildReminders(parcels, today, settings).filter(function (r) { return r.type === "stuck"; }).length;

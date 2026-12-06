@@ -1,0 +1,117 @@
+// Parcel Quest — pickup run: tick the parcels you collected at the branch, mark them all Delivered in one tap.
+// Depends on js/model.js, js/reminders.js, js/today.js and globals from js/app.js.
+(function () {
+  "use strict";
+  var M = window.ParcelModel, R = window.ParcelReminders;
+  var picked = {};
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, props, kids) {
+    var n = document.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      if (k === "text") n.textContent = props[k]; else if (k === "class") n.className = props[k];
+      else if (k === "style") n.setAttribute("style", props[k]); else if (k.indexOf("on") === 0) n.addEventListener(k.slice(2), props[k]); else n[k] = props[k];
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+  function branchOf(p) {
+    var c = String(p.pickupCode || "");
+    if (c.indexOf("L-") === 0) return "Lambak";
+    if (c.indexOf("S-") === 0) return "Sengkurong";
+    if (p.for === "Aisyah") return "Lambak";
+    if (p.for === "San") return "Sengkurong";
+    return "Other";
+  }
+  var ORDER = ["Lambak", "Sengkurong", "Other"];
+  function holdDays() { return R.settingsWith(window.getParcelMeta ? getParcelMeta().settings : {}).holdDays; }
+
+  /** Parcels that are on their way and have a pickup code or an arrival date. */
+  function waiting() {
+    return parcels.filter(function (p) { return (p.status === "Pending" || p.status === "Scheduled") && (p.pickupCode || p.arrived); });
+  }
+  function deadlineOf(p) { return p.arrived ? M.addDays(p.arrived, holdDays()) : ""; }
+  function groups() {
+    var g = {}; ORDER.forEach(function (b) { g[b] = []; });
+    waiting().forEach(function (p) { g[branchOf(p)].push(p); });
+    ORDER.forEach(function (b) {
+      g[b].sort(function (x, y) { var dx = deadlineOf(x) || "9999", dy = deadlineOf(y) || "9999"; return dx < dy ? -1 : dx > dy ? 1 : y.id - x.id; });
+    });
+    return g;
+  }
+
+  window.openCollect = function () {
+    picked = {};
+    renderCollect();
+    $("collectModal").classList.add("show");
+  };
+  window.closeCollect = function () { $("collectModal").classList.remove("show"); };
+
+  function selectedIds() { return Object.keys(picked).filter(function (k) { return picked[k]; }).map(Number); }
+  function updateFooter() {
+    var n = selectedIds().length;
+    $("collectCount").textContent = n + " selected";
+    $("collectBtn").disabled = n === 0;
+    $("collectBtn").textContent = n ? "✓ Mark " + n + " collected" : "✓ Mark collected";
+  }
+
+  function renderCollect() {
+    var body = $("collectBody"); body.textContent = "";
+    var g = groups(), total = 0, today = M.todayISO();
+    ORDER.forEach(function (b) { total += g[b].length; });
+    if (!total) {
+      body.appendChild(el("div", { "class": "empty-state" }, [el("div", { "class": "empty-state-icon", text: "🎉" }), el("div", { text: "Nothing waiting. Parcels that aren't delivered yet and have a pickup code or an arrival date show up here." })]));
+      updateFooter(); return;
+    }
+    ORDER.forEach(function (b) {
+      var list = g[b]; if (!list.length) return;
+      var all = el("input", { type: "checkbox", onchange: function () { var on = this.checked; list.forEach(function (p) { picked[p.id] = on; }); renderCollect(); } });
+      all.checked = list.every(function (p) { return picked[p.id]; });
+      body.appendChild(el("label", { "class": "cl-branch" }, [all, el("strong", { text: "🏠 " + b }), el("span", { "class": "imp-note", text: list.length + " waiting" })]));
+      list.forEach(function (p) {
+        var cb = el("input", { type: "checkbox", onchange: function () { picked[p.id] = this.checked; renderCollect(); } }); cb.checked = !!picked[p.id];
+        var dl = deadlineOf(p), chip = null;
+        if (dl) { var d = M.diffDays(today, dl); chip = el("span", { "class": "cl-chip " + (d < 0 ? "late" : d <= 2 ? "soon" : ""), text: d < 0 ? "overdue " + (-d) + "d" : d === 0 ? "last day" : d + "d left" }); }
+        body.appendChild(el("label", { "class": "cl-row" + (picked[p.id] ? " on" : "") }, [
+          cb,
+          el("div", { "class": "cl-main" }, [
+            el("div", { "class": "cl-top" }, [el("span", { "class": "cl-code", text: p.pickupCode || "no code" }), chip]),
+            el("div", { "class": "cl-item", text: p.item }),
+            el("div", { "class": "cl-meta", text: p.platform + " · for " + p.for + " · RM" + (+p.price || 0).toFixed(2) })
+          ])
+        ]));
+      });
+    });
+    updateFooter();
+  }
+
+  window.confirmCollect = function () {
+    var ids = selectedIds(); if (!ids.length) return;
+    var today = M.todayISO(), n = 0;
+    parcels.forEach(function (p) { if (ids.indexOf(p.id) >= 0) { p.status = "Delivered"; p.delivered = today; n++; } });
+    var xp = n * 5 + (n >= 3 ? 15 : 0);
+    try { player.gameXP = (player.gameXP || 0) + xp; } catch (e) {}
+    if (window.logActivity) logActivity();
+    saveData(); renderAll(); try { updateLevel(); } catch (e) {}
+    if (window.questBump) { questBump("runParcels", n); questBump("cleared", 1); }
+    closeCollect();
+    showToast("🎉 Run complete: " + n + " collected · +" + xp + " XP" + (n >= 3 ? " (run bonus)" : ""), "xp");
+  };
+
+  // ---- Today card: "N parcels waiting at Lambak 5 · Sengkurong 2"
+  function renderRunCard() {
+    var box = $("todayRun"); if (!box) return;
+    box.textContent = "";
+    var g = groups(), total = 0, parts = [];
+    ORDER.forEach(function (b) { total += g[b].length; if (g[b].length) parts.push(b + " " + g[b].length); });
+    if (!total) return;
+    box.appendChild(el("div", { "class": "cl-card" }, [
+      el("div", { "class": "cl-card-icon", text: "🔑" }),
+      el("div", { "class": "cl-card-body" }, [el("div", { "class": "cl-card-title", text: total + " parcel" + (total === 1 ? "" : "s") + " waiting for pickup" }), el("div", { "class": "imp-note", text: parts.join(" · ") })]),
+      el("button", { "class": "btn btn-primary", text: "Start pickup run", onclick: openCollect })
+    ]));
+  }
+  var origToday = window.renderToday;
+  window.renderToday = function () { var r = origToday && origToday.apply(this, arguments); try { renderRunCard(); } catch (e) {} return r; };
+  window.waitingForPickupCount = function () { return waiting().length; };
+})();
