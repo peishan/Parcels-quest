@@ -17,7 +17,8 @@ Gamified Malaysian parcel tracker (Shopee / TikTok Shop / Lazada). Static site �
 - `js/rpg.js` – Quests page (Quest Log / Party / Loot / Arcade) and the Today quest strip; `js/games.js` – the four arcade games
 - `js/shell.js` – phone app shell: bottom tab bar, add sheet, More drawer
 - `js/importer.js` – Import modal: paste tracking numbers or read screenshots/receipts with Claude
-- `tests/*.test.js` – run all: `for t in tests/*.test.js; do node $t; done`; `tests/fixture.js` makes synthetic parcels
+- `tests/*.test.js` – unit tests, run all: `for t in tests/*.test.js; do node $t; done`; `tests/fixture.js` makes synthetic parcels
+- `tests/e2e/*.test.js` – browser tests (Playwright; each starts its own tiny static server): `node tests/e2e/run.js`
 
 ## Tracking number rules (Shopee SPX)
 - `SPXMY…` is already the full tracking number — kept whole.
@@ -77,3 +78,21 @@ Playful RPG flavour, no story text. Hero names: San, Joel, Aisyah, KW Liang (cla
 - **Party**: each hero levels up as parcels are landed for them; KW Liang's card shows the orders he assisted.
 - **Arcade**: Triage Table, Platform Matcher, Price Hunter, Tracking Decoder — tap-first, full screen. Rewards match the labels; the first 3 wins per game per day pay in full, replays pay 25%, and arcade XP is capped at 150/day.
 - Claims and opened chests sync with the Gist (they only ever grow, so nothing can be claimed twice); daily/weekly counters stay on the device.
+
+## Screenshots and the phone gallery
+After you register parcels from screenshots, the app lists exactly which screenshots are **safe to delete** (every parcel in them is registered or already in the app) and which to **keep for now** (couldn't be read, nothing found in them, or a parcel you left unticked), with file names to find them in your gallery. Files that failed stay in the upload list for a retry. The app keeps the parcel details, not the pictures. The Add Parcel form's optional "Fill from a screenshot" section says the same once you save.
+
+## Pickup codes
+The Pickup page starts with a **Latest pickup codes** card (the three most recent, big, with a Copy button), and its list is newest first.
+
+### Importing a whole NUJ pickup
+Pickup page → **Import a pickup** (or Import → *NUJ pickup*). Upload the NUJ app's *Pickup Details* page and its parcel list, as screenshots or **PDFs** (one long scrolling screenshot is fine; tall images are cut into overlapping strips so the digits stay readable, and cards seen twice are merged).
+- Each card is matched to your parcels by **tracking number**. Not-in-app cards can be skipped, linked to a waiting parcel, or added as new parcels.
+- It checks what it read against the page: parcel count, grand total and missing sub-codes (`/1`…`/n`).
+- Recording sets the pickup code (e.g. `L-61632`), the NUJ fee from the card's TOTAL, and marks the parcel Delivered on the pickup date (a delivered date you already saved is kept). Normal pickup-run XP applies.
+- Names, emails and phone numbers on the page are never read or stored. Afterwards it lists which screenshots are safe to delete.
+
+### Pickup log
+Upload screenshots or a PDF of the NUJ **Pickup List** in the same dialog and every pickup on them (code, trip, date) goes into a **Pickup log** on the Pickup page. The log shows which pickups still have no parcels recorded in the app, with an **Import** shortcut and a ✕ for pickups that held nothing of yours. Importing a pickup's details adds its parcel count and fees to the log too.
+- The log is merged with the codes already typed on your parcels, so older codes show up as *recorded* without importing anything. Imported entries are stored with your other settings, so it syncs through the Gist and is part of the JSON backup/export. It holds codes, trips, dates, counts and fees only.
+- Each file is read in its own request, so a long list stays within the answer limit. Pages cut by a PDF page break are skipped rather than guessed.

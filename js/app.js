@@ -527,7 +527,7 @@ function getPickupFiltered() {
       return hay.indexOf(search) >= 0;
     }
     return true;
-  });
+  }).sort(function(x, y) { return y.id - x.id; });   // newest first, like the Parcels list
 }
 function renderPickup() {
   var allWithCode = parcels.filter(function(p){return p.pickupCode && p.pickupCode.trim() !== "";});
