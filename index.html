@@ -32,6 +32,7 @@
 <div class="sidebar-footer">
 <div id="sidebarLevel">Lv. 1 Parcel Novice</div>
 <div id="saveIndicator" style="margin-top:4px;font-size:0.65rem;color:var(--text-muted);">💾 autosaved</div>
+<div class="build-info"></div>
 <div id="syncStatus" class="sync-status" onclick="syncNow(true)" role="button" tabindex="0">☁️ not set up</div>
 <div class="side-text"><button class="btn" onclick="bumpTextSize(-1)" aria-label="Smaller text">A−</button><button class="btn" onclick="bumpTextSize(1)" aria-label="Larger text">A+</button></div>
 <button class="btn side-theme" onclick="toggleTheme()" title="Switch between dark and light">🌗 Theme</button>
@@ -420,6 +421,7 @@
 </div>
 </div>
 </div>
+<div class="build-info" aria-label="App build"></div>
 </main>
 </div>
 
@@ -657,6 +659,7 @@
 <div class="toast-container" id="toastContainer"></div>
 <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
 
+<script src="js/version.js"></script>
 <script src="js/model.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/parse.js"></script>
