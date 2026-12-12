@@ -10,6 +10,7 @@
   var MAX_PDF_BYTES = 10 * 1024 * 1024;
 
   var drafts = [];
+  var fileResults = {};      // key -> { name, status: "ok"|"empty"|"error", error } for every screenshot read since the Import screen opened
   var files = [];
   var busy = false;
 
@@ -42,11 +43,11 @@
 
   // ---------- Modal ----------
   window.openImport = function (tab) {
-    $("importModal").classList.add("show");
+    $("importModal").classList.add("show"); $("importModal").classList.remove("done");
     switchImportTab(tab || (lsGet(KEY_STORE) ? "shots" : "paste"));
     $("impKeyWarn").style.display = lsGet(KEY_STORE) ? "none" : "block";
   };
-  window.closeImport = function () { $("importModal").classList.remove("show"); };
+  window.closeImport = function () { $("importModal").classList.remove("show"); $("importModal").classList.remove("done"); fileResults = {}; };
   window.switchImportTab = function (tab) {
     $("impPaste").style.display = tab === "paste" ? "block" : "none";
     $("impShots").style.display = tab === "shots" ? "block" : "none";
@@ -62,9 +63,14 @@
   };
 
   // ---------- Screenshot / receipt files ----------
+  // two photos can share a name (IMG_0001.jpg from different folders): keep a unique label per file for the report
+  function uniqueKey(name) {
+    var taken = {}; files.forEach(function (f) { taken[f.key] = 1; }); Object.keys(fileResults).forEach(function (k) { taken[k] = 1; });
+    var key = name, n = 2; while (taken[key]) key = name + " (" + (n++) + ")"; return key;
+  }
   window.importFilesChosen = function (list) {
     Array.prototype.forEach.call(list || [], function (f) {
-      if (/^image\//.test(f.type) || f.type === "application/pdf") files.push(f);
+      if (/^image\//.test(f.type) || f.type === "application/pdf") { f.key = uniqueKey(f.name); files.push(f); }
     });
     renderFileList();
   };
@@ -79,7 +85,7 @@
     });
     $("impReadBtn").disabled = busy || !files.length;
   }
-  window.importClearFiles = function () { files = []; renderFileList(); };
+  window.importClearFiles = function () { files = []; fileResults = {}; renderFileList(); };
 
   function readAsBase64(blob) {
     return new Promise(function (res, rej) {
@@ -245,6 +251,7 @@
     list.forEach(function (d) {
       var prev = d.tracking && byTrack[d.tracking];
       if (!prev) { out.push(d); if (d.tracking) byTrack[d.tracking] = d; return; }
+      prev.sources = (prev.sources || []).concat((d.sources || []).filter(function (n) { return (prev.sources || []).indexOf(n) < 0; }));
       if (!prev.price && d.price) prev.price = d.price;
       if (prev.item === "New Item" && d.item !== "New Item") prev.item = d.item;
       if (prev.status === "Pending" && d.status === "Delivered") prev.status = "Delivered";
@@ -265,14 +272,21 @@
     setVal("apOrdered", d.ordered); setVal("apExpected", d.expected); setVal("apExpectedEnd", d.expectedEnd); setVal("apDelivered", d.delivered);
     var chip = document.querySelector('.cat-chip[data-cat="' + (SHORT_TO_CHIP[d.category] || "OTHERS") + '"]'); if (chip && window.selectCat) selectCat(chip);
   }
+  var shotName = "";        // the screenshot used to fill the form, until that parcel is saved
+  var origSubmit = window.submitAddParcel;
+  window.submitAddParcel = function () {
+    var before = parcels.length, r = origSubmit.apply(this, arguments);
+    if (shotName && parcels.length > before) { showToast("✅ Registered. You can delete the screenshot \u201c" + shotName + "\u201d from your phone now.", "success"); shotName = ""; }
+    return r;
+  };
   window.apReadShot = function () {
     var f = $("apShotFile") && $("apShotFile").files[0], st = $("apShotStatus"), btn = $("apShotBtn");
     if (!f) { st.textContent = "Choose a screenshot first."; return; }
     if (!lsGet(KEY_STORE)) { st.textContent = "Add your Anthropic API key in Settings first."; return; }
-    btn.disabled = true; st.textContent = "Reading…";
+    btn.disabled = true; st.textContent = "Reading…"; shotName = "";
     fileBlock(f).then(function (b) { return callClaude([b], ""); }).then(function (recs) {
       if (!recs.length) { st.textContent = "Nothing found in that image."; return; }
-      var d = recToDraft(recs[0]); fillForm(d);
+      var d = recToDraft(recs[0]); fillForm(d); shotName = f.name;
       var notes = d.warnings.slice();
       if (d.dupOf) notes.unshift("a parcel with this tracking number already exists (#" + d.dupOf + ")");
       if (recs.length > 1) notes.push(recs.length + " parcels were found — this filled the first; use Import for several");
@@ -285,22 +299,29 @@
     if (!lsGet(KEY_STORE)) { showToast("Add your Anthropic API key in Settings first", "danger"); $("impKeyWarn").style.display = "block"; return; }
     busy = true; renderFileList();
     var notes = $("impNotes").value.trim();
-    var all = [], errors = [];
+    var all = [], errors = [], failed = [];
     var status = $("impStatus");
     var chain = Promise.resolve();
-    files.forEach(function (f, i) {
+    files.slice().forEach(function (f, i, arr) {
       chain = chain.then(function () {
-        status.textContent = "Reading " + (i + 1) + " of " + files.length + ": " + f.name + " …";
+        status.textContent = "Reading " + (i + 1) + " of " + arr.length + ": " + f.name + " …";
         return fileBlock(f).then(function (b) { return callClaude([b], notes); })
-          .then(function (recs) { recs.forEach(function (r) { all.push(recToDraft(r)); }); })
-          .catch(function (e) { errors.push(f.name + ": " + e.message); });
+          .then(function (recs) {
+            if (!recs.length) { fileResults[f.key] = { name: f.key, status: "empty" }; failed.push(f); return; }
+            recs.forEach(function (r) { var d = recToDraft(r); d.sources = [f.key]; all.push(d); });
+            fileResults[f.key] = { name: f.key, status: "ok" };
+          })
+          .catch(function (e) { errors.push(f.name + ": " + e.message); fileResults[f.key] = { name: f.key, status: "error", error: e.message }; failed.push(f); });
       });
     });
     chain.then(function () {
       busy = false;
-      status.textContent = errors.length ? "⚠️ " + errors.join(" | ") : "";
-      if (all.length) { setDrafts(mergeDrafts(all)); files = []; }
-      else if (!errors.length) status.textContent = "Nothing found in those files.";
+      var msg = errors.length ? "⚠️ " + errors.join(" | ") : "";
+      if (failed.length) msg += (msg ? " " : "") + "Files that failed stay in the list — tap Read again to retry.";
+      status.textContent = msg;
+      if (all.length) setDrafts(mergeDrafts(drafts.concat(all)));      // keep anything already waiting in the preview
+      else if (!failed.length) status.textContent = "Nothing found in those files.";
+      files = failed;
       renderFileList();
     });
   };
@@ -379,7 +400,10 @@
   function updateCount() {
     var n = drafts.filter(function (d) { return d.include && d.tracking; }).length;
     $("impCount").textContent = n + " of " + drafts.length + " selected";
-    $("impConfirmBtn").disabled = n === 0;
+    // From screenshots there is always something useful to show even when nothing is new: which ones are safe to delete.
+    var fromFiles = Object.keys(fileResults).length > 0;
+    $("impConfirmBtn").disabled = n === 0 && !fromFiles;
+    $("impConfirmBtn").textContent = n === 0 && fromFiles ? "📋 Nothing new — show what's safe to delete" : "✅ Import selected";
   }
 
   window.importConfirm = function () {
@@ -392,22 +416,48 @@
           cur.status = d.status;
           if (!cur.price && d.price) cur.price = d.price;
           ["ordered", "expected", "expectedEnd", "delivered"].forEach(function (k) { if (!cur[k] && d[k]) cur[k] = d[k]; });
-          updated++;
+          updated++; d.registered = true;
         }
         return;
       }
-      if (parcels.some(function (p) { return p.tracking === d.tracking; })) return; // safety: same tracking twice in one batch
+      if (parcels.some(function (p) { return p.tracking === d.tracking; })) { d.registered = true; return; } // safety: same tracking twice in one batch
       var id = parcels.length ? Math.max.apply(null, parcels.map(function (p) { return p.id; })) + 1 : 1;
       parcels.push(P.toParcel(d, id));
-      added++;
+      added++; d.registered = true;
     });
-    if (!added && !updated) { showToast("Nothing to import", "info"); return; }
-    saveData(); renderAll();
-    showToast("📥 Imported " + added + " new" + (updated ? ", updated " + updated : "") + (added ? " · +" + added * 10 + " XP" : ""), "xp");
+    var fromFiles = Object.keys(fileResults).length > 0;
+    if (!added && !updated && !fromFiles) { showToast("Nothing to import", "info"); return; }
+    if (added || updated) { saveData(); renderAll(); showToast("📥 Imported " + added + " new" + (updated ? ", updated " + updated : "") + (added ? " · +" + added * 10 + " XP" : ""), "xp"); }
+    var report = fromFiles ? P.cleanupReport(Object.keys(fileResults).map(function (k) { return fileResults[k]; }), drafts) : null;
+    var already = drafts.filter(function (d) { return d.dupOf && !d.registered; }).length;
     drafts = []; renderPreview();
     $("impText").value = ""; $("impNotes").value = "";
-    closeImport();
+    if (report) showCleanup(report, added, updated, already); else closeImport();
   };
+
+  // After registering from screenshots: say which ones are safe to delete from the phone, and which to keep
+  function showCleanup(report, added, updated, already) {
+    var box = $("impPreview"); box.textContent = "";
+    $("importModal").classList.add("done");
+    var summary = added ? added + " new parcel" + (added === 1 ? "" : "s") + " registered" : "Nothing new to register";
+    if (updated) summary += ", " + updated + " updated"; if (already) summary += " · " + already + " already in the app";
+    box.appendChild(el("div", { "class": "cu-head" }, [el("div", { "class": "cu-emoji", text: report.keep.length ? "📋" : "✅" }), el("div", { "class": "cu-title", text: summary })]));
+    if (report.safe.length) {
+      box.appendChild(el("div", { "class": "cu-group ok", text: "🗑️ Safe to delete from your phone (" + report.safe.length + ")" }));
+      report.safe.forEach(function (n) { box.appendChild(el("div", { "class": "cu-file", text: n })); });
+      box.appendChild(el("div", { "class": "imp-hint", text: "Their parcel details are saved in the app. The pictures themselves are not kept." }));
+    }
+    if (report.keep.length) {
+      box.appendChild(el("div", { "class": "cu-group warn", text: "⚠️ Keep these for now (" + report.keep.length + ")" }));
+      report.keep.forEach(function (k) { box.appendChild(el("div", { "class": "cu-file" }, [el("span", { text: k.name }), el("span", { "class": "cu-why", text: k.reason })])); });
+    }
+    if (lsGet("parcelQuest_autoSync") !== "1") box.appendChild(el("div", { "class": "imp-hint", text: "Tip: your parcel list is stored on this phone. Turn on Auto-sync (Settings) or download a backup if you want a second copy." }));
+    box.appendChild(el("div", { "class": "imp-actions" }, [
+      report.safe.length ? el("button", { "class": "btn", text: "📋 Copy the safe file names", onclick: function () { try { navigator.clipboard.writeText(report.safe.join("\n")); showToast("File names copied", "success"); } catch (e) {} } }) : null,
+      el("button", { "class": "btn btn-primary", text: "Done", onclick: closeImport })
+    ]));
+    fileResults = {}; files = []; renderFileList();
+  }
 
   // ---------- One-off data fix: strip stray SPX… tails from saved Shopee trackings ----------
   window.fixTrackingTails = function (silent) {

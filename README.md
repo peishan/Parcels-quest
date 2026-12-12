@@ -17,7 +17,8 @@ Gamified Malaysian parcel tracker (Shopee / TikTok Shop / Lazada). Static site �
 - `js/rpg.js` – Quests page (Quest Log / Party / Loot / Arcade) and the Today quest strip; `js/games.js` – the four arcade games
 - `js/shell.js` – phone app shell: bottom tab bar, add sheet, More drawer
 - `js/importer.js` – Import modal: paste tracking numbers or read screenshots/receipts with Claude
-- `tests/*.test.js` – run all: `for t in tests/*.test.js; do node $t; done`; `tests/fixture.js` makes synthetic parcels
+- `tests/*.test.js` – unit tests, run all: `for t in tests/*.test.js; do node $t; done`; `tests/fixture.js` makes synthetic parcels
+- `tests/e2e/*.test.js` – browser tests (Playwright; each starts its own tiny static server): `node tests/e2e/run.js`
 
 ## Tracking number rules (Shopee SPX)
 - `SPXMY…` is already the full tracking number — kept whole.
@@ -77,3 +78,9 @@ Playful RPG flavour, no story text. Hero names: San, Joel, Aisyah, KW Liang (cla
 - **Party**: each hero levels up as parcels are landed for them; KW Liang's card shows the orders he assisted.
 - **Arcade**: Triage Table, Platform Matcher, Price Hunter, Tracking Decoder — tap-first, full screen. Rewards match the labels; the first 3 wins per game per day pay in full, replays pay 25%, and arcade XP is capped at 150/day.
 - Claims and opened chests sync with the Gist (they only ever grow, so nothing can be claimed twice); daily/weekly counters stay on the device.
+
+## Screenshots and the phone gallery
+After you register parcels from screenshots, the app lists exactly which screenshots are **safe to delete** (every parcel in them is registered or already in the app) and which to **keep for now** (couldn't be read, nothing found in them, or a parcel you left unticked), with file names to find them in your gallery. Files that failed stay in the upload list for a retry. The app keeps the parcel details, not the pictures. The Add Parcel form's optional "Fill from a screenshot" section says the same once you save.
+
+## Pickup codes
+The Pickup page starts with a **Latest pickup codes** card (the three most recent, big, with a Copy button), and its list is newest first.

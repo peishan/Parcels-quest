@@ -758,3 +758,19 @@ body.game-open { overflow:hidden; }
 .ap-shot { margin:0 0 6px; padding:10px 12px; border:1px dashed var(--border); border-radius:var(--radius-sm); background:var(--surface); }
 .ap-shot summary { cursor:pointer; font-weight:700; font-size:0.88rem; }
 .ap-shot[open] { border-style:solid; border-color:var(--accent); }
+
+/* latest pickup codes + "safe to delete" report */
+.pl { margin-bottom:16px; }
+.pl-row { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); }
+.pl-row:last-child { border-bottom:none; }
+.pl-main { flex:1; min-width:0; }
+.pl-code { font-family:ui-monospace,monospace; font-weight:800; font-size:1.25rem; letter-spacing:1px; }
+.pl-row.first .pl-code { font-size:1.7rem; color:var(--accent-2); }
+.pl-item { font-size:0.84rem; margin:2px 0; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+#importModal.done .imp-tabs, #importModal.done #impShots, #importModal.done #impPaste, #importModal.done #impFooter, #importModal.done #impKeyWarn { display:none !important; }
+.cu-head { display:flex; align-items:center; gap:12px; margin:6px 0 12px; }
+.cu-emoji { font-size:2rem; } .cu-title { font-size:1.05rem; font-weight:800; }
+.cu-group { font-size:0.8rem; font-weight:800; margin:14px 0 6px; }
+.cu-group.ok { color:var(--success); } .cu-group.warn { color:var(--warning); }
+.cu-file { display:flex; flex-direction:column; gap:1px; padding:8px 10px; margin-bottom:6px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); font-family:ui-monospace,monospace; font-size:0.78rem; overflow-wrap:anywhere; }
+.cu-why { font-family:var(--font); font-size:0.72rem; color:var(--text-secondary); }

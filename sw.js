@@ -1,4 +1,4 @@
-const CACHE = 'parcel-quest-v13-shell';
+const CACHE = 'parcel-quest-v14-shell';
 const APP_SHELL = ['./', './index.html', './css/style.css', './js/model.js', './js/backup.js', './js/parse.js', './js/reminders.js', './js/quests.js', './js/seed.js', './js/app.js', './js/importer.js', './js/today.js', './js/collect.js', './js/etaqueue.js', './js/restore.js', './js/sync.js', './js/games.js', './js/rpg.js', './js/shell.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));

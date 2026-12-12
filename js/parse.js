@@ -177,7 +177,28 @@
     return fixes;
   }
 
+  /**
+   * After an import: which uploaded screenshots are safe to delete from the phone?
+   * files:  [{ name, status: "ok"|"empty"|"error", error }]  (one per uploaded file)
+   * drafts: [{ sources: [file names], include, registered, dupOf }]
+   * A file is safe only if it was read, produced at least one parcel, and every parcel from it is now registered
+   * (or already existed). Anything unread, empty, unticked or not registered is "keep", with the reason.
+   */
+  function cleanupReport(files, drafts) {
+    var safe = [], keep = [];
+    (files || []).forEach(function (f) {
+      if (f.status === "error") { keep.push({ name: f.name, reason: "couldn't be read" + (f.error ? " (" + f.error + ")" : "") }); return; }
+      var mine = (drafts || []).filter(function (d) { return (d.sources || []).indexOf(f.name) >= 0; });
+      if (f.status === "empty" || !mine.length) { keep.push({ name: f.name, reason: "no parcel was found in it" }); return; }
+      var missing = mine.filter(function (d) { return !(d.registered || d.dupOf); }).length;
+      if (missing) keep.push({ name: f.name, reason: missing + " parcel" + (missing === 1 ? "" : "s") + " from it " + (missing === 1 ? "was" : "were") + " not registered" });
+      else safe.push(f.name);
+    });
+    return { safe: safe, keep: keep };
+  }
+
   var api = {
+    cleanupReport: cleanupReport,
     CATEGORIES: CATEGORIES, STATUSES: STATUSES, PLATFORMS: PLATFORMS,
     normalizeTracking: normalizeTracking, extractTrackingNumbers: extractTrackingNumbers,
     guessCategory: guessCategory, makeDraft: makeDraft,

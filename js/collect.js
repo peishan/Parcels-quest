@@ -114,4 +114,34 @@
   var origToday = window.renderToday;
   window.renderToday = function () { var r = origToday && origToday.apply(this, arguments); try { renderRunCard(); } catch (e) {} return r; };
   window.waitingForPickupCount = function () { return waiting().length; };
+
+  // ---- Pickup page: the most recent codes, big, with a copy button
+  function latestCodes(n) {
+    return parcels.filter(function (p) { return p.pickupCode && String(p.pickupCode).trim(); })
+      .sort(function (a, b) { return (b.arrived || "") < (a.arrived || "") ? -1 : (b.arrived || "") > (a.arrived || "") ? 1 : b.id - a.id; }).slice(0, n);
+  }
+  function renderLatest() {
+    var box = $("pickupLatest"); if (!box) return;
+    box.textContent = "";
+    var list = latestCodes(3);
+    if (!list.length) return;
+    var today = M.todayISO();
+    var card = el("div", { "class": "card pl" }, [el("div", { "class": "card-header" }, [el("div", { "class": "card-title", text: "🔑 Latest pickup codes" })])]);
+    list.forEach(function (p, i) {
+      var delivered = p.status === "Delivered";
+      card.appendChild(el("div", { "class": "pl-row" + (i === 0 ? " first" : "") }, [
+        el("div", { "class": "pl-main" }, [
+          el("div", { "class": "pl-code", text: String(p.pickupCode) }),
+          el("div", { "class": "pl-item", text: p.item }),
+          el("div", { "class": "imp-note", text: branchOf(p) + " · #" + p.id + (p.arrived ? " · arrived " + p.arrived : "") })
+        ]),
+        el("span", { "class": "cl-chip" + (delivered ? "" : " soon"), text: delivered ? "collected" : "waiting" }),
+        el("button", { "class": "btn", text: "Copy", onclick: function () { try { navigator.clipboard.writeText(String(p.pickupCode)); showToast("Copied " + p.pickupCode, "success"); } catch (e) { showToast(String(p.pickupCode), "info"); } } })
+      ]));
+    });
+    box.appendChild(card);
+  }
+  var origPickup = window.renderPickup;
+  window.renderPickup = function () { var r = origPickup && origPickup.apply(this, arguments); try { renderLatest(); } catch (e) {} return r; };
+  window.latestPickupCode = function () { var l = latestCodes(1)[0]; return l ? String(l.pickupCode) : ""; };
 })();

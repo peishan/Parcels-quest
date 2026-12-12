@@ -108,4 +108,19 @@ t("every tracking format in a realistic synthetic dataset round-trips with the r
     if (r.platform) assert.strictEqual(r.platform, p.platform, "platform for " + p.tracking);
   });
 });
+t("cleanup report: only screenshots whose parcels are all registered are safe to delete", () => {
+  const files = [{ name: "a.jpg", status: "ok" }, { name: "b.jpg", status: "ok" }, { name: "c.jpg", status: "error", error: "rate limited" }, { name: "d.jpg", status: "empty" }, { name: "e.jpg", status: "ok" }, { name: "f.jpg", status: "ok" }];
+  const drafts = [
+    { sources: ["a.jpg"], include: true, registered: true },                       // registered now
+    { sources: ["b.jpg", "e.jpg"], include: true, registered: true },              // one parcel seen in two screenshots
+    { sources: ["e.jpg"], include: false, registered: false },                     // e also has a parcel the user unticked
+    { sources: ["f.jpg"], include: false, registered: false, dupOf: 12 }           // already in the app -> safe even if skipped
+  ];
+  const r = P.cleanupReport(files, drafts);
+  assert.deepStrictEqual(r.safe, ["a.jpg", "b.jpg", "f.jpg"]);
+  assert.deepStrictEqual(r.keep.map(k => k.name), ["c.jpg", "d.jpg", "e.jpg"]);
+  assert.ok(/rate limited/.test(r.keep[0].reason) && /no parcel was found/.test(r.keep[1].reason) && /1 parcel from it was not registered/.test(r.keep[2].reason));
+  assert.deepStrictEqual(P.cleanupReport([], []), { safe: [], keep: [] });
+  assert.deepStrictEqual(P.cleanupReport([{ name: "x.jpg", status: "ok" }], []).keep[0].name, "x.jpg", "a file with no parcels at all is never called safe");
+});
 console.log("\n" + n + " tests passed");
