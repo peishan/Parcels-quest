@@ -156,6 +156,7 @@
 <button class="btn btn-primary" onclick="openCollect()">🚶 Pickup run</button><button class="btn" onclick="openImport('pickup')">🔑 Import a pickup</button>
 </div>
 <div id="pickupLatest"></div>
+<div id="pickupLog"></div>
 
 <div class="card" style="margin-bottom:16px;">
 <div class="card-header"><div class="card-title">📍 Branch Legend</div><div class="card-subtitle">Pickup point is chosen based on who the parcel is for — not the platform</div></div>
@@ -446,10 +447,10 @@
 </div>
 <div id="impPickup" style="display:none;">
 <label class="imp-drop" id="impPkDrop">
-<input type="file" id="impPkFile" accept="image/*" multiple hidden onchange="pickupFilesChosen(this.files);this.value=''">
+<input type="file" id="impPkFile" accept="image/*,application/pdf" multiple hidden onchange="pickupFilesChosen(this.files);this.value=''">
 <div style="font-size:1.6rem;">🔑</div>
 <div><strong>Tap to choose</strong> the NUJ screenshots</div>
-<div class="imp-hint">The <em>Pickup Details</em> page and the list of parcels (a long scrolling screenshot is fine). Names, emails and phone numbers are ignored. Each parcel is matched by its tracking number.</div>
+<div class="imp-hint">Screenshots or PDFs of a <em>Pickup Details</em> page and its parcels (matched by tracking number), or of the <em>Pickup List</em> (builds your pickup log). A long scrolling screenshot is fine. Names, emails and phone numbers are ignored.</div>
 </label>
 <div id="impPkFileList" class="imp-files"></div>
 <div class="imp-actions"><button class="btn btn-primary" id="impPkReadBtn" onclick="pickupRead()" disabled>✨ Read pickup</button><button class="btn" onclick="pickupClear()">Clear</button><span id="impPkStatus" class="imp-note"></span></div>

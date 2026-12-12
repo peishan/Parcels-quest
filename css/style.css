@@ -783,3 +783,9 @@ body.game-open { overflow:hidden; }
 .pk-fee { margin-left:auto; color:var(--success, #22c55e); font-weight:700; }
 .pk-pick { display:flex; align-items:center; gap:8px; margin-top:6px; }
 .pk-pick select { flex:1; min-width:0; }
+.pk-listrow { display:flex; align-items:baseline; gap:8px; padding:6px 2px; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+.pk-listrow .imp-badge { margin-left:auto; }
+.pg { margin-bottom:16px; }
+.pg-row { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--border); }
+.pg-main { flex:1; min-width:0; }
+.pg-code { font-weight:800; letter-spacing:0.02em; }

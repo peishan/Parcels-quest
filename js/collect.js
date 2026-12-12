@@ -141,7 +141,35 @@
     });
     box.appendChild(card);
   }
+  // ---- Pickup log: every NUJ pickup you have imported from the Pickup List, and which ones still have no parcels recorded here
+  var showAllLog = false;
+  function renderLog() {
+    var box = $("pickupLog"); if (!box) return;
+    box.textContent = "";
+    var view = window.ParcelParse.pickupLogView(window.getPickupLog ? getPickupLog() : {}, parcels);
+    var card = el("div", { "class": "card pg" }, [el("div", { "class": "card-header" }, [el("div", { "class": "card-title", text: "📒 Pickup log" })])]);
+    if (!view.length) {
+      card.appendChild(el("div", { "class": "imp-hint", text: "Import screenshots of the NUJ Pickup List to log every pickup, then see which ones still need their parcels recorded here." }));
+      card.appendChild(el("div", { "class": "imp-actions" }, [el("button", { "class": "btn", text: "📸 Import the Pickup List", onclick: function () { openImport("pickup"); } })]));
+      box.appendChild(card); return;
+    }
+    var open = view.filter(function (v) { return !v.skipped && !v.parcels; });
+    var recorded = view.filter(function (v) { return v.parcels; }).length, skipped = view.filter(function (v) { return v.skipped && !v.parcels; }).length;
+    card.appendChild(el("div", { "class": "imp-note", text: view.length + " pickups logged · " + recorded + " recorded · " + open.length + " not recorded yet" + (skipped ? " · " + skipped + " not needed" : "") + " · newest " + view[0].code + (view[0].date ? " (" + view[0].date + ")" : "") }));
+    var shown = showAllLog ? open : open.slice(0, 8);
+    shown.forEach(function (v) {
+      card.appendChild(el("div", { "class": "pg-row" }, [
+        el("div", { "class": "pg-main" }, [el("div", { "class": "pg-code", text: v.code }), el("div", { "class": "imp-note", text: (v.date || "no date") + (v.trip ? " · " + v.trip : "") })]),
+        el("button", { "class": "btn", text: "Import", title: "Import this pickup's parcels", onclick: function () { openImport("pickup"); } }),
+        el("button", { "class": "btn", text: "✕", title: "Not needed (no parcels of mine)", onclick: function () { addPickupLog([{ code: v.code, x: 1 }]); saveData(); renderLog(); } })
+      ]));
+    });
+    if (open.length > shown.length || (showAllLog && open.length > 8)) {
+      card.appendChild(el("button", { "class": "btn", text: showAllLog ? "Show fewer" : "Show all " + open.length, onclick: function () { showAllLog = !showAllLog; renderLog(); } }));
+    }
+    box.appendChild(card);
+  }
   var origPickup = window.renderPickup;
-  window.renderPickup = function () { var r = origPickup && origPickup.apply(this, arguments); try { renderLatest(); } catch (e) {} return r; };
+  window.renderPickup = function () { var r = origPickup && origPickup.apply(this, arguments); try { renderLatest(); } catch (e) {} try { renderLog(); } catch (e) { console.error(e); } return r; };
   window.latestPickupCode = function () { var l = latestCodes(1)[0]; return l ? String(l.pickupCode) : ""; };
 })();

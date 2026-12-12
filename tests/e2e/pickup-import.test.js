@@ -14,9 +14,9 @@ run("NUJ pickup import: read, match by tracking, fix the odd ones, record, safe-
   await page.setInputFiles("#impPkFile", [{ name: "details.png", mimeType: "image/png", buffer: PNG }, { name: "list.png", mimeType: "image/png", buffer: Buffer.from(tall, "base64") }]);
   await page.click("#impPkReadBtn"); await page.waitForSelector(".pk-match"); await page.waitForTimeout(200);
   const imgs = body.messages[0].content.filter(b => b.type === "image").length; console.log("images sent:", imgs);
-  assert(imgs >= 4, "the tall screenshot is sent as several strips");
+  assert(imgs >= 3, "the tall screenshot is sent as several strips (each file is read in its own request)");
   assert(/record_pickup/.test(JSON.stringify(body.tools)) && /NEVER output the name, email/.test(body.system));
-  assert(/2 of 3 matched/.test(await page.$eval(".pk-match", e => e.textContent)), "duplicate card removed; 2 of 3 matched");
+  assert(/2 of 3 parcels matched/.test(await page.$eval(".pk-match", e => e.textContent)), "duplicate card removed; 2 of 3 matched");
   assert.strictEqual(await page.$eval("#impPkPreview input[type=text]", e => e.value), "L-61632", "code normalised");
   assert.strictEqual(await page.$eval("#impPkPreview input[type=date]", e => e.value), "2026-07-06");
   const warn = await page.$$eval(".imp-warn", w => w.map(x => x.textContent).join("|")); console.log("warnings:", warn);
@@ -24,7 +24,7 @@ run("NUJ pickup import: read, match by tracking, fix the odd ones, record, safe-
   // the unmatched one defaults to skip; link it to parcel #3
   const sel = page.locator(".imp-row").nth(2).locator("select"); assert.strictEqual(await sel.inputValue(), "skip");
   await sel.selectOption("set:3");
-  assert(/3 of 3 will be recorded/.test(await page.$eval("#impPkCount", e => e.textContent)));
+  assert(/3 of 3 parcels will be recorded/.test(await page.$eval("#impPkCount", e => e.textContent)));
   await page.click("#impPkConfirm"); await page.waitForSelector(".cu-title");
   const rep = await page.$eval("#impPreview", e => e.innerText.replace(/\n+/g, " | ")); console.log("report:", rep);
   assert(/Pickup L-61632: 3 of 3 recorded/.test(rep) && /Safe to delete from your phone \(2\)/.test(rep) && /details\.png/.test(rep) && /list\.png/.test(rep));

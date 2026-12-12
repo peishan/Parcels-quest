@@ -5,7 +5,7 @@
   var M = window.ParcelModel, R = window.ParcelReminders;
   var META_KEY = "parcelQuest_meta";
   var DONE_XP = 5, REVIEW_XP = 10;
-  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, q: null, notify: false, notifiedOn: "" };
+  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, pickups: {}, q: null, notify: false, notifiedOn: "" };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, props, kids) {
@@ -39,7 +39,7 @@
   // Shared with Gist sync / JSON export (see app.js). Never includes API keys.
   window.getParcelMeta = function () {
     var q = window.questState();
-    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted,
+    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted, pickups: meta.pickups,
              quests: { claimed: q.claimed, opened: q.opened, arcade: { played: q.arcade.played, best: q.arcade.best } } };
   };
   window.setParcelMeta = function (m, mergeOnly) {
@@ -48,12 +48,22 @@
     meta.reviewedWeeks = union(meta.reviewedWeeks, m.reviewedWeeks);
     meta.dismissed = Object.assign({}, m.dismissed || {}, meta.dismissed);
     meta.deleted = M.mergeTombstones(meta.deleted, m.deleted);
+    if (m.pickups && typeof m.pickups === "object" && window.ParcelParse) window.ParcelParse.mergePickupLog(meta.pickups, window.ParcelParse.cleanPickupList(Object.keys(m.pickups).map(function (k) { return Object.assign({ code: k }, m.pickups[k]); })));
     if (m.quests && window.ParcelQuests) { var seen = window.questState().seen; meta.q = window.ParcelQuests.mergeState(window.questState(), m.quests); if (seen) meta.q.seen = seen; }
     if (!mergeOnly) {
       meta.settings = Object.assign({}, meta.settings, m.settings || {});
       meta.saleCaps = Object.assign({}, meta.saleCaps, m.saleCaps || {});
     }
     saveMeta();
+  };
+
+  // ---------------------------------------------------------------- pickup log (code, trip, date per NUJ pickup)
+  window.getPickupLog = function () { return meta.pickups; };
+  /** entries: [{code, trip, date, n?, total?, x?}] -> { added, updated }; saved with the rest of the settings so it syncs. */
+  window.addPickupLog = function (entries) {
+    var r = window.ParcelParse.mergePickupLog(meta.pickups, entries);
+    if (r.added || r.updated) saveMeta();
+    return r;
   };
 
   // ---------------------------------------------------------------- deletion records (so a deleted parcel stays deleted on every device)

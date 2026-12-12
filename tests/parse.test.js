@@ -163,4 +163,20 @@ t("pickup match + apply: exact, partial, unmatched; code, fee and delivered date
   assert.strictEqual(P.applyPickup({ code: "L-9", date: "", rows: [{ action: "skip" }, { action: "set", parcelId: 999 }] }, parcels).skipped, 2);
   assert.ok(P.matchPickup(items.slice(0, 1), parcels, "L-9")[0].already, "a parcel already carrying this code and delivered is reported as already done");
 });
+t("pickup log: list entries are cleaned, merged without overwriting, fingerprinted and compared with saved parcels", () => {
+  const log = {};
+  const r1 = P.mergePickupLog(log, [{ code: "s-64457", trip: "S/2026-08-13/259", date: "2026-08-20" }, { code: "L-64383", trip: "L/2026-08-13/259", date: "2026-08-19" },
+    { code: "S-64457", trip: "", date: "" }, { code: "junk", trip: "x", date: "2026-01-01" }, { code: "L-61912", trip: "L/2026-07-06/252 ", date: "2026-07-11" }]);
+  assert.deepStrictEqual([r1.added, r1.updated, Object.keys(log).sort()], [3, 0, ["L-61912", "L-64383", "S-64457"]]);
+  assert.strictEqual(log["L-61912"].trip, "L/2026-07-06/252", "stray characters trimmed");
+  // a later import fills blanks and counts, but never replaces a date already there
+  const r2 = P.mergePickupLog(log, [{ code: "L-61912", date: "2030-01-01", n: 44, total: 501 }, { code: "S-64457", date: "2026-08-20" }]);
+  assert.deepStrictEqual([r2.added, r2.updated, log["L-61912"].date, log["L-61912"].n, log["L-61912"].total], [0, 1, "2026-07-11", 44, 501]);
+  const k1 = P.pickupLogKey(log), rev = {}; Object.keys(log).reverse().forEach(c => rev[c] = log[c]);
+  assert.strictEqual(P.pickupLogKey(rev), k1, "order does not matter");
+  P.mergePickupLog(log, [{ code: "S-64457", x: 1 }]); assert.notStrictEqual(P.pickupLogKey(log), k1, "marking one 'not needed' changes the fingerprint");
+  const view = P.pickupLogView(log, [{ pickupCode: "L-61912" }, { pickupCode: "l-61912" }, { pickupCode: "" }]);
+  assert.deepStrictEqual(view.map(v => [v.code, v.date, v.parcels, v.skipped]), [["S-64457", "2026-08-20", 0, true], ["L-64383", "2026-08-19", 0, false], ["L-61912", "2026-07-11", 2, false]]);
+  assert.strictEqual(P.pickupLogKey(null), ""); assert.deepStrictEqual(P.pickupLogView(undefined, []), []);
+});
 console.log("\n" + n + " tests passed");

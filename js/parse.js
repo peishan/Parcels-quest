@@ -278,7 +278,54 @@
     return res;
   }
 
+
+  // ---------- Pickup log: one small record per NUJ pickup (code, trip, date) so you can see which pickups still lack parcels ----------
+  // Stored as an object keyed by code: { "L-61912": { trip, date, n, total, x } }  (n = parcels, total = fees, x = 1 when marked "not needed").
+  // No names, emails or phone numbers are ever part of it.
+  function cleanPickupList(list) {
+    var out = [], seen = {};
+    (list || []).forEach(function (e) {
+      if (!e) return;
+      var code = normalizePickupCode(e.code);
+      if (!code) return;
+      var c = { code: code, trip: String(e.trip || "").replace(/[^A-Za-z0-9\/\-]/g, "").slice(0, 32), date: M.parseDateLoose(e.date) || "",
+                n: Math.max(0, Math.round(num(e.n, 0))), total: Math.max(0, Math.round(num(e.total, 0) * 100) / 100), x: e.x ? 1 : 0 };
+      if (seen[code]) { var o = seen[code]; o.trip = o.trip || c.trip; o.date = o.date || c.date; o.n = o.n || c.n; o.total = o.total || c.total; o.x = o.x || c.x; return; }
+      seen[code] = c; out.push(c);
+    });
+    return out;
+  }
+  function logEntries(log) { return Object.keys(log || {}).map(function (k) { return Object.assign({ code: k }, log[k]); }); }
+  /** Add entries to `log` (mutates). Fills blanks, never replaces a date/trip already there; n/total take a newer non-zero value; "not needed" sticks. */
+  function mergePickupLog(log, entries) {
+    var res = { added: 0, updated: 0 };
+    cleanPickupList(entries).forEach(function (e) {
+      var cur = log[e.code], before;
+      if (!cur) { log[e.code] = pickLog(e); res.added++; return; }
+      before = JSON.stringify(cur);
+      if (!cur.trip && e.trip) cur.trip = e.trip;
+      if (!cur.date && e.date) cur.date = e.date;
+      if (e.n) cur.n = e.n; if (e.total) cur.total = e.total; if (e.x) cur.x = 1;
+      if (JSON.stringify(cur) !== before) res.updated++;
+    });
+    return res;
+  }
+  function pickLog(e) { var o = {}; if (e.trip) o.trip = e.trip; if (e.date) o.date = e.date; if (e.n) o.n = e.n; if (e.total) o.total = e.total; if (e.x) o.x = 1; return o; }
+  /** Order-independent fingerprint, so sync notices when the log differs between devices. */
+  function pickupLogKey(log) {
+    return cleanPickupList(logEntries(log)).sort(function (a, b) { return a.code < b.code ? -1 : 1; })
+      .map(function (e) { return [e.code, e.trip, e.date, e.n, e.total, e.x].join("~"); }).join(";");
+  }
+  /** Rows for the Pickup page, newest first: how many parcels in the app carry each code. */
+  function pickupLogView(log, parcels) {
+    var have = {}; (parcels || []).forEach(function (p) { var c = normalizePickupCode(p.pickupCode); if (c) have[c] = (have[c] || 0) + 1; });
+    return cleanPickupList(logEntries(log)).map(function (e) {
+      return { code: e.code, trip: e.trip, date: e.date, n: e.n, total: e.total, skipped: !!e.x, parcels: have[e.code] || 0, branch: e.code.charAt(0) };
+    }).sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.code < b.code ? 1 : -1); });
+  }
+
   var api = {
+    cleanPickupList: cleanPickupList, mergePickupLog: mergePickupLog, pickupLogKey: pickupLogKey, pickupLogView: pickupLogView,
     normalizePickupCode: normalizePickupCode, dedupePickupItems: dedupePickupItems, checkPickup: checkPickup, matchPickup: matchPickup, applyPickup: applyPickup,
     cleanupReport: cleanupReport,
     CATEGORIES: CATEGORIES, STATUSES: STATUSES, PLATFORMS: PLATFORMS,

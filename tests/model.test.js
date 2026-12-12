@@ -26,7 +26,7 @@ t("date arithmetic across month/year ends", () => {
   assert.strictEqual(M.todayISO(new Date(2026, 10, 8)), "2026-11-08");
 });
 t("sanitize removes receiver, validates buyer/dates/reorder", () => {
-  const p = { id: 1, receiver: "GOH PAU SAN", boughtBy: "kwl", ordered: "24 October 2026", delivered: "garbage", reorderDays: "30", for: "San" };
+  const p = { id: 1, receiver: "SOME RECEIVER NAME", boughtBy: "kwl", ordered: "24 October 2026", delivered: "garbage", reorderDays: "30", for: "San" };
   assert.strictEqual(M.sanitizeParcel(p), true);
   assert.ok(!("receiver" in p));
   assert.strictEqual(p.boughtBy, "KW Liang");
@@ -51,7 +51,7 @@ t("sanitize leaves clean parcels alone and does not invent a buyer", () => {
 t("no personal data ships with the app; the sample parcels are clearly fake and clean", () => {
   const src = fs.readFileSync(__dirname + "/../js/seed.js", "utf8");
   assert.ok(/const INITIAL_PARCELS = \[\];/.test(src), "seed must be empty");
-  assert.ok(!/"receiver"/.test(src) && !/GOH|AISYAH ARISSA|NUR |Goh Pau/i.test(src), "no real names");
+  assert.ok(!/"receiver"/.test(src) && !/receiver\s*:/.test(src), "no receiver names");
   const demo = new Function("ParcelModel", src + "; return buildDemoParcels();")(M);
   assert.ok(demo.length >= 5);
   demo.forEach(p => { assert.ok(/^DEMO-/.test(p.tracking), p.tracking); assert.strictEqual(p.remark, "demo"); assert.ok(M.FOR_OPTIONS.includes(p.for)); assert.ok(!p.boughtBy || M.BOUGHT_OPTIONS.includes(p.boughtBy)); });
