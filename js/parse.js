@@ -224,10 +224,11 @@
     var count = Number(h.total_parcels) || 0, sum = Math.round(items.reduce(function (s, i) { return s + i.total; }, 0) * 100) / 100;
     if (count && items.length !== count) w.push("The page says " + count + " parcels but " + items.length + " were read" + (items.length < count ? " — a screenshot may be missing or cut off" : ""));
     if (Number(h.grand_total) > 0 && Math.abs(sum - Number(h.grand_total)) > 0.005) w.push("The items add up to $" + sum.toFixed(2) + " but the page total is $" + Number(h.grand_total).toFixed(2));
-    var subs = {}; items.forEach(function (i) { var m = /\/(\d+)$/.exec(i.sub); if (m) subs[+m[1]] = true; });
-    if (count && Object.keys(subs).length) {
-      var miss = []; for (var k = 1; k <= count; k++) if (!subs[k]) miss.push("/" + k);
-      if (miss.length) w.push("No card was read for " + miss.slice(0, 6).join(", ") + (miss.length > 6 ? "…" : ""));
+    // Sub-codes (/1…/n) can skip numbers (44 parcels may run /1…/45), so only list the unseen ones when cards are actually missing.
+    var subs = {}, top = 0; items.forEach(function (i) { var m = /\/(\d+)$/.exec(i.sub); if (m) { subs[+m[1]] = true; top = Math.max(top, +m[1]); } });
+    if (count && items.length < count && top) {
+      var miss = []; for (var k = 1; k <= Math.max(count, top); k++) if (!subs[k]) miss.push("/" + k);
+      if (miss.length) w.push("Sub-codes not seen: " + miss.slice(0, 8).join(", ") + (miss.length > 8 ? "…" : ""));
     }
     return w;
   }

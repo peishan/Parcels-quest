@@ -139,8 +139,10 @@ t("pickup check: flags a wrong count, a wrong total and a missing card", () => {
   const items = [1, 2, 3].map(n => ({ tracking: "68000000000000" + n, sub: "L-9/" + n, total: 10 }));
   assert.deepStrictEqual(P.checkPickup({ total_parcels: 3, grand_total: 30 }, items), []);
   assert.ok(/page says 4 parcels but 3 were read/.test(P.checkPickup({ total_parcels: 4, grand_total: 30 }, items)[0]));
+  const gappy = [1, 2, 4].map(n => ({ tracking: "68000000000000" + n, sub: "L-9/" + n, total: 10 }));   // 3 parcels numbered /1 /2 /4: a gap in numbering is not a problem
+  assert.deepStrictEqual(P.checkPickup({ total_parcels: 3, grand_total: 30 }, gappy), []);
   assert.ok(P.checkPickup({ total_parcels: 3, grand_total: 31 }, items).some(w => /add up to \$30\.00 but the page total is \$31\.00/.test(w)));
-  assert.ok(P.checkPickup({ total_parcels: 4, grand_total: 0 }, items.slice(0, 2).concat([{ tracking: "680000000000009", sub: "L-9/4", total: 1 }])).some(w => /No card was read for \/3/.test(w)));
+  assert.ok(P.checkPickup({ total_parcels: 4, grand_total: 0 }, items.slice(0, 2).concat([{ tracking: "680000000000009", sub: "L-9/4", total: 1 }])).some(w => /Sub-codes not seen: \/3/.test(w)));
 });
 t("pickup match + apply: exact, partial, unmatched; code, fee and delivered date are set; delivered date is kept", () => {
   const parcels = [
