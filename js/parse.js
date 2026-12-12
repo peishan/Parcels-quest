@@ -316,12 +316,28 @@
     return cleanPickupList(logEntries(log)).sort(function (a, b) { return a.code < b.code ? -1 : 1; })
       .map(function (e) { return [e.code, e.trip, e.date, e.n, e.total, e.x].join("~"); }).join(";");
   }
-  /** Rows for the Pickup page, newest first: how many parcels in the app carry each code. */
+  /**
+   * Rows for the Pickup page, newest first. The "database" is two sources merged by code:
+   *   - the log (codes imported from the NUJ Pickup List, with trip and date), and
+   *   - codes already typed on your parcels (date = the latest delivered/arrived date among them).
+   * `parcels` = how many saved parcels carry the code; 0 means that pickup still needs its parcels recorded.
+   */
   function pickupLogView(log, parcels) {
-    var have = {}; (parcels || []).forEach(function (p) { var c = normalizePickupCode(p.pickupCode); if (c) have[c] = (have[c] || 0) + 1; });
-    return cleanPickupList(logEntries(log)).map(function (e) {
-      return { code: e.code, trip: e.trip, date: e.date, n: e.n, total: e.total, skipped: !!e.x, parcels: have[e.code] || 0, branch: e.code.charAt(0) };
-    }).sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.code < b.code ? 1 : -1); });
+    var have = {}, seen = {};
+    (parcels || []).forEach(function (p) {
+      var c = normalizePickupCode(p.pickupCode); if (!c) return;
+      var h = have[c] || (have[c] = { n: 0, date: "", total: 0 });
+      h.n++; h.total += num(p.nujCost, 0); var d = M.parseDateLoose(p.delivered) || M.parseDateLoose(p.arrived) || ""; if (d > h.date) h.date = d;
+    });
+    var rows = cleanPickupList(logEntries(log)).map(function (e) {
+      seen[e.code] = 1;
+      return { code: e.code, trip: e.trip, date: e.date || (have[e.code] && have[e.code].date) || "", n: e.n, total: e.total, skipped: !!e.x, parcels: have[e.code] ? have[e.code].n : 0, branch: e.code.charAt(0), fromParcels: false };
+    });
+    Object.keys(have).forEach(function (c) {
+      if (seen[c]) return;
+      rows.push({ code: c, trip: "", date: have[c].date, n: have[c].n, total: Math.round(have[c].total * 100) / 100, skipped: false, parcels: have[c].n, branch: c.charAt(0), fromParcels: true });
+    });
+    return rows.sort(function (a, b) { return a.date !== b.date ? (a.date < b.date ? 1 : -1) : (a.code < b.code ? 1 : -1); });
   }
 
   var api = {

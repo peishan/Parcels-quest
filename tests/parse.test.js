@@ -175,8 +175,11 @@ t("pickup log: list entries are cleaned, merged without overwriting, fingerprint
   const k1 = P.pickupLogKey(log), rev = {}; Object.keys(log).reverse().forEach(c => rev[c] = log[c]);
   assert.strictEqual(P.pickupLogKey(rev), k1, "order does not matter");
   P.mergePickupLog(log, [{ code: "S-64457", x: 1 }]); assert.notStrictEqual(P.pickupLogKey(log), k1, "marking one 'not needed' changes the fingerprint");
-  const view = P.pickupLogView(log, [{ pickupCode: "L-61912" }, { pickupCode: "l-61912" }, { pickupCode: "" }]);
-  assert.deepStrictEqual(view.map(v => [v.code, v.date, v.parcels, v.skipped]), [["S-64457", "2026-08-20", 0, true], ["L-64383", "2026-08-19", 0, false], ["L-61912", "2026-07-11", 2, false]]);
+  const view = P.pickupLogView(log, [{ pickupCode: "L-61912" }, { pickupCode: "l-61912" }, { pickupCode: "" },
+    { pickupCode: "S-5555", delivered: "2026-09-01", nujCost: 4 }, { pickupCode: "S-5555", arrived: "2026-09-03", nujCost: 6 }]);   // S-5555 was only ever typed on parcels
+  assert.deepStrictEqual(view.map(v => [v.code, v.date, v.parcels, v.skipped, v.fromParcels]),
+    [["S-5555", "2026-09-03", 2, false, true], ["S-64457", "2026-08-20", 0, true, false], ["L-64383", "2026-08-19", 0, false, false], ["L-61912", "2026-07-11", 2, false, false]]);
+  assert.deepStrictEqual([view[0].n, view[0].total], [2, 10], "parcel count and fees come from the parcels");
   assert.strictEqual(P.pickupLogKey(null), ""); assert.deepStrictEqual(P.pickupLogView(undefined, []), []);
 });
 console.log("\n" + n + " tests passed");

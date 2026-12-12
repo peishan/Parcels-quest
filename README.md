@@ -94,5 +94,5 @@ Pickup page → **Import a pickup** (or Import → *NUJ pickup*). Upload the NUJ
 
 ### Pickup log
 Upload screenshots or a PDF of the NUJ **Pickup List** in the same dialog and every pickup on them (code, trip, date) goes into a **Pickup log** on the Pickup page. The log shows which pickups still have no parcels recorded in the app, with an **Import** shortcut and a ✕ for pickups that held nothing of yours. Importing a pickup's details adds its parcel count and fees to the log too.
-- Stored with your other settings, so it syncs through the Gist and is part of the JSON backup/export. It holds codes, trips, dates, counts and fees only.
+- The log is merged with the codes already typed on your parcels, so older codes show up as *recorded* without importing anything. Imported entries are stored with your other settings, so it syncs through the Gist and is part of the JSON backup/export. It holds codes, trips, dates, counts and fees only.
 - Each file is read in its own request, so a long list stays within the answer limit. Pages cut by a PDF page break are skipped rather than guessed.
