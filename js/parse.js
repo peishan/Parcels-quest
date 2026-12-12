@@ -197,7 +197,88 @@
     return { safe: safe, keep: keep };
   }
 
+  // ---------- NUJ pickup batches ----------
+  /** "l-61632", "L 61632" or "L-61632/4" -> "L-61632"; "" if it doesn't look like a pickup code. */
+  function normalizePickupCode(raw) {
+    var s = String(raw == null ? "" : raw).toUpperCase().replace(/\s+/g, "").replace(/\/\d+$/, "");
+    var m = /^([A-Z])-?(\d{3,})$/.exec(s);
+    return m ? m[1] + "-" + m[2] : "";
+  }
+
+  /** One row per tracking number (strip repeats from overlapping screenshot strips). rows: [{tracking, sub_code, total}] */
+  function dedupePickupItems(rows) {
+    var out = [], seen = {};
+    (rows || []).forEach(function (r) {
+      var n = normalizeTracking(r && r.tracking), t = n ? n.tracking : "";
+      if (!t) return;
+      if (seen[t]) { if (!seen[t].total && num(r.total, 0)) seen[t].total = num(r.total, 0); return; }
+      seen[t] = { tracking: t, sub: String(r.sub_code || "").trim(), total: Math.round(num(r.total, 0) * 100) / 100 };
+      out.push(seen[t]);
+    });
+    return out;
+  }
+
+  /** Does what was read agree with the header? Returns a list of plain-language problems (empty = all agree). */
+  function checkPickup(header, items) {
+    var w = [], h = header || {};
+    var count = Number(h.total_parcels) || 0, sum = Math.round(items.reduce(function (s, i) { return s + i.total; }, 0) * 100) / 100;
+    if (count && items.length !== count) w.push("The page says " + count + " parcels but " + items.length + " were read" + (items.length < count ? " — a screenshot may be missing or cut off" : ""));
+    if (Number(h.grand_total) > 0 && Math.abs(sum - Number(h.grand_total)) > 0.005) w.push("The items add up to $" + sum.toFixed(2) + " but the page total is $" + Number(h.grand_total).toFixed(2));
+    var subs = {}; items.forEach(function (i) { var m = /\/(\d+)$/.exec(i.sub); if (m) subs[+m[1]] = true; });
+    if (count && Object.keys(subs).length) {
+      var miss = []; for (var k = 1; k <= count; k++) if (!subs[k]) miss.push("/" + k);
+      if (miss.length) w.push("No card was read for " + miss.slice(0, 6).join(", ") + (miss.length > 6 ? "…" : ""));
+    }
+    return w;
+  }
+
+  /**
+   * Match pickup items to saved parcels by tracking number.
+   * Returns [{ tracking, sub, total, parcelId, how: "exact"|"partial"|"none", already }]; `already` = that parcel already carries this pickup code.
+   * Partial = one tracking number contains the other (>=10 digits), flagged so the user can check it.
+   */
+  function matchPickup(items, parcels, code) {
+    return items.map(function (it) {
+      var hits = parcels.filter(function (p) { return p.tracking === it.tracking; });
+      var how = hits.length ? "exact" : "none";
+      if (!hits.length && it.tracking.length >= 10) {
+        hits = parcels.filter(function (p) { var t = String(p.tracking || ""); return t.length >= 10 && (t.indexOf(it.tracking) >= 0 || it.tracking.indexOf(t) >= 0); });
+        if (hits.length) how = "partial";
+      }
+      var pick = hits.filter(function (p) { return p.status !== "Delivered"; })[0] || hits[0] || null;
+      return { tracking: it.tracking, sub: it.sub, total: it.total, parcelId: pick ? pick.id : null, how: pick ? how : "none",
+               already: !!(pick && code && pick.pickupCode === code && pick.status === "Delivered") };
+    });
+  }
+
+  /**
+   * Apply a reviewed pickup plan. plan = { code, date, rows: [{ tracking, sub, total, action: "set"|"new"|"skip", parcelId }] }.
+   * "set": record the pickup code and NUJ fee on the parcel and mark it Delivered on the pickup date (a delivered date already saved is kept).
+   * "new": add a minimal Delivered parcel (price unknown, so 0). Mutates `parcels`; returns counts and the ids touched.
+   */
+  function applyPickup(plan, parcels) {
+    var res = { set: 0, added: 0, skipped: 0, newlyDelivered: 0, ids: [] };
+    (plan.rows || []).forEach(function (r) {
+      if (r.action === "set") {
+        var p = parcels.filter(function (x) { return x.id === r.parcelId; })[0];
+        if (!p) { res.skipped++; return; }
+        if (p.status !== "Delivered") res.newlyDelivered++;
+        p.pickupCode = plan.code; if (r.total > 0) p.nujCost = r.total;
+        p.status = "Delivered"; if (!p.delivered && plan.date) p.delivered = plan.date;
+        res.set++; res.ids.push(p.id);
+      } else if (r.action === "new") {
+        var id = parcels.length ? Math.max.apply(null, parcels.map(function (x) { return x.id; })) + 1 : 1;
+        var d = makeDraft({ tracking: r.tracking, item: "Parcel from pickup " + plan.code + (r.sub ? " (" + r.sub + ")" : ""), status: "Delivered", delivered: plan.date,
+          pickupCode: plan.code, nujCost: r.total, remark: "Added from NUJ pickup " + plan.code }, null);
+        d.pickupCode = plan.code; d.nujCost = r.total;
+        parcels.push(toParcel(d, id)); res.added++; res.newlyDelivered++; res.ids.push(id);
+      } else res.skipped++;
+    });
+    return res;
+  }
+
   var api = {
+    normalizePickupCode: normalizePickupCode, dedupePickupItems: dedupePickupItems, checkPickup: checkPickup, matchPickup: matchPickup, applyPickup: applyPickup,
     cleanupReport: cleanupReport,
     CATEGORIES: CATEGORIES, STATUSES: STATUSES, PLATFORMS: PLATFORMS,
     normalizeTracking: normalizeTracking, extractTrackingNumbers: extractTrackingNumbers,

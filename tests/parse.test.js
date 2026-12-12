@@ -123,4 +123,42 @@ t("cleanup report: only screenshots whose parcels are all registered are safe to
   assert.deepStrictEqual(P.cleanupReport([], []), { safe: [], keep: [] });
   assert.deepStrictEqual(P.cleanupReport([{ name: "x.jpg", status: "ok" }], []).keep[0].name, "x.jpg", "a file with no parcels at all is never called safe");
 });
+t("pickup codes are normalised", () => {
+  assert.strictEqual(P.normalizePickupCode("l-61632"), "L-61632");
+  assert.strictEqual(P.normalizePickupCode(" L 61632 "), "L-61632");
+  assert.strictEqual(P.normalizePickupCode("L-61632/4"), "L-61632");
+  assert.strictEqual(P.normalizePickupCode("hello"), "");
+  assert.strictEqual(P.normalizePickupCode(""), "");
+});
+t("pickup items: overlapping screenshot strips are de-duplicated by tracking number", () => {
+  const rows = P.dedupePickupItems([{ tracking: "680000000000001", sub_code: "L-1/1", total: 10 }, { tracking: "680000000000001", sub_code: "L-1/1", total: 10 },
+    { tracking: " 680 000 000 000 002 ", sub_code: "L-1/2", total: 5 }, { tracking: "", sub_code: "x", total: 1 }]);
+  assert.deepStrictEqual(rows.map(r => [r.tracking, r.total]), [["680000000000001", 10], ["680000000000002", 5]]);
+});
+t("pickup check: flags a wrong count, a wrong total and a missing card", () => {
+  const items = [1, 2, 3].map(n => ({ tracking: "68000000000000" + n, sub: "L-9/" + n, total: 10 }));
+  assert.deepStrictEqual(P.checkPickup({ total_parcels: 3, grand_total: 30 }, items), []);
+  assert.ok(/page says 4 parcels but 3 were read/.test(P.checkPickup({ total_parcels: 4, grand_total: 30 }, items)[0]));
+  assert.ok(P.checkPickup({ total_parcels: 3, grand_total: 31 }, items).some(w => /add up to \$30\.00 but the page total is \$31\.00/.test(w)));
+  assert.ok(P.checkPickup({ total_parcels: 4, grand_total: 0 }, items.slice(0, 2).concat([{ tracking: "680000000000009", sub: "L-9/4", total: 1 }])).some(w => /No card was read for \/3/.test(w)));
+});
+t("pickup match + apply: exact, partial, unmatched; code, fee and delivered date are set; delivered date is kept", () => {
+  const parcels = [
+    { id: 1, tracking: "680000000000001", status: "Pending", pickupCode: "", nujCost: 0 },
+    { id: 2, tracking: "680000000000002", status: "Delivered", delivered: "2026-06-30", pickupCode: "", nujCost: 0 },
+    { id: 3, tracking: "680000000000003", status: "Pending", pickupCode: "L-9", nujCost: 0 }];
+  const items = P.dedupePickupItems([{ tracking: "680000000000001", sub_code: "L-9/1", total: 8 }, { tracking: "680000000000002", sub_code: "L-9/2", total: 5 },
+    { tracking: "649000000099", sub_code: "L-9/3", total: 6 }, { tracking: "999680000000000003", sub_code: "L-9/4", total: 2 }]);
+  const m = P.matchPickup(items, parcels, "L-9");
+  assert.deepStrictEqual(m.map(r => [r.parcelId, r.how]), [[1, "exact"], [2, "exact"], [null, "none"], [3, "partial"]]);
+  const plan = { code: "L-9", date: "2026-07-06", rows: m.map(r => Object.assign({}, r, { action: r.parcelId ? "set" : "new" })) };
+  const res = P.applyPickup(plan, parcels);
+  assert.deepStrictEqual([res.set, res.added, res.newlyDelivered], [3, 1, 3]);   // parcel 2 was already Delivered -> not counted as newly delivered
+  assert.deepStrictEqual([parcels[0].status, parcels[0].delivered, parcels[0].pickupCode, parcels[0].nujCost], ["Delivered", "2026-07-06", "L-9", 8]);
+  assert.strictEqual(parcels[1].delivered, "2026-06-30", "an existing delivered date is kept");
+  const nw = parcels[3];
+  assert.deepStrictEqual([nw.id, nw.tracking, nw.platform, nw.status, nw.delivered, nw.pickupCode, nw.nujCost], [4, "649000000099", "Lazada", "Delivered", "2026-07-06", "L-9", 6]);
+  assert.strictEqual(P.applyPickup({ code: "L-9", date: "", rows: [{ action: "skip" }, { action: "set", parcelId: 999 }] }, parcels).skipped, 2);
+  assert.ok(P.matchPickup(items.slice(0, 1), parcels, "L-9")[0].already, "a parcel already carrying this code and delivered is reported as already done");
+});
 console.log("\n" + n + " tests passed");

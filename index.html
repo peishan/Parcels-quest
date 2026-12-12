@@ -153,7 +153,7 @@
 <div class="section" id="section-pickup">
 <div class="page-header">
 <div><div class="page-title">🔑 Pickup Codes</div><div class="page-subtitle">Branch is based on who the parcel is for — not platform. L- = Lambak, S- = Sengkurong</div></div>
-<button class="btn btn-primary" onclick="openCollect()">🚶 Pickup run</button>
+<button class="btn btn-primary" onclick="openCollect()">🚶 Pickup run</button><button class="btn" onclick="openImport('pickup')">🔑 Import a pickup</button>
 </div>
 <div id="pickupLatest"></div>
 
@@ -430,6 +430,7 @@
 <div class="imp-tabs">
 <button type="button" id="impTabShots" class="imp-tab active" onclick="switchImportTab('shots')">📸 Screenshots &amp; receipts</button>
 <button type="button" id="impTabPaste" class="imp-tab" onclick="switchImportTab('paste')">📋 Paste tracking numbers</button>
+<button type="button" id="impTabPickup" class="imp-tab" onclick="switchImportTab('pickup')">🔑 NUJ pickup</button>
 </div>
 <div id="impShots">
 <div class="imp-warnbox" id="impKeyWarn">Add your Anthropic API key in <a href="#" onclick="closeImport();showSection('settings');return false;">Settings</a> to read screenshots.</div>
@@ -442,6 +443,18 @@
 <div id="impFileList" class="imp-files"></div>
 <textarea id="impNotes" rows="2" class="imp-text" placeholder="Optional: tracking numbers or notes (e.g. 680053989206318)"></textarea>
 <div class="imp-actions"><button class="btn btn-primary" id="impReadBtn" onclick="importReadFiles()" disabled>✨ Read with Claude</button><button class="btn" onclick="importClearFiles()">Clear</button><span id="impStatus" class="imp-note"></span></div>
+</div>
+<div id="impPickup" style="display:none;">
+<label class="imp-drop" id="impPkDrop">
+<input type="file" id="impPkFile" accept="image/*" multiple hidden onchange="pickupFilesChosen(this.files);this.value=''">
+<div style="font-size:1.6rem;">🔑</div>
+<div><strong>Tap to choose</strong> the NUJ screenshots</div>
+<div class="imp-hint">The <em>Pickup Details</em> page and the list of parcels (a long scrolling screenshot is fine). Names, emails and phone numbers are ignored. Each parcel is matched by its tracking number.</div>
+</label>
+<div id="impPkFileList" class="imp-files"></div>
+<div class="imp-actions"><button class="btn btn-primary" id="impPkReadBtn" onclick="pickupRead()" disabled>✨ Read pickup</button><button class="btn" onclick="pickupClear()">Clear</button><span id="impPkStatus" class="imp-note"></span></div>
+<div id="impPkPreview"></div>
+<div id="impPkFooter" class="imp-footer" style="display:none;"><span id="impPkCount" class="imp-note"></span><button class="btn btn-primary" id="impPkConfirm" onclick="pickupConfirm()">✅ Record pickup</button></div>
 </div>
 <div id="impPaste" style="display:none;">
 <textarea id="impText" rows="5" class="imp-text" placeholder="Paste tracking numbers — one per line, or any text containing them.&#10;MY265518180161USPXLM102…&#10;SPXMY069928741046&#10;680053989206318"></textarea>

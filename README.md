@@ -84,3 +84,10 @@ After you register parcels from screenshots, the app lists exactly which screens
 
 ## Pickup codes
 The Pickup page starts with a **Latest pickup codes** card (the three most recent, big, with a Copy button), and its list is newest first.
+
+### Importing a whole NUJ pickup
+Pickup page → **Import a pickup** (or Import → *NUJ pickup*). Upload the NUJ app's *Pickup Details* page and its parcel list (one long scrolling screenshot is fine; tall images are cut into overlapping strips so the digits stay readable, and cards seen twice are merged).
+- Each card is matched to your parcels by **tracking number**. Not-in-app cards can be skipped, linked to a waiting parcel, or added as new parcels.
+- It checks what it read against the page: parcel count, grand total and missing sub-codes (`/1`…`/n`).
+- Recording sets the pickup code (e.g. `L-61632`), the NUJ fee from the card's TOTAL, and marks the parcel Delivered on the pickup date (a delivered date you already saved is kept). Normal pickup-run XP applies.
+- Names, emails and phone numbers on the page are never read or stored. Afterwards it lists which screenshots are safe to delete.
