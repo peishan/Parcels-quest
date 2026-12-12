@@ -2,6 +2,15 @@
 // Loaded last; wraps showSection/toggleSidebar from js/app.js.
 (function () {
   "use strict";
+  // Build line at the bottom of the page and in the sidebar: "Build 33 · d2c9116 · 2026-12-12", or "Build dev (local copy)".
+  window.buildLabel = function () {
+    var b = window.APP_BUILD || {};
+    return b.n && b.n !== "dev" ? "Build " + b.n + (b.sha ? " · " + b.sha : "") + (b.date ? " · " + b.date : "") : "Build dev (local copy)";
+  };
+  document.addEventListener("DOMContentLoaded", function () {
+    var els = document.querySelectorAll(".build-info");
+    for (var i = 0; i < els.length; i++) els[i].textContent = buildLabel();
+  });
   function $(id) { return document.getElementById(id); }
   var PRIMARY = { today: 1, parcels: 1, pickup: 1 };   // sections that have their own tab
 

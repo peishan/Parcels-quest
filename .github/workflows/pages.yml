@@ -14,6 +14,11 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
+      - name: Stamp the build number
+        run: |
+          printf 'window.APP_BUILD = { n: %s, sha: "%s", date: "%s" };\n' "${{ github.run_number }}" "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > js/version.js
+          cat js/version.js
+
       - name: Setup Pages
         uses: actions/configure-pages@v4
 
