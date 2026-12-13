@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://api.github.com https://gist.githubusercontent.com https://api.anthropic.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Parcel Quest — Gamified Parcel Tracker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0d1a">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parcel Quest">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<script>try{var ts=localStorage.getItem("parcelQuest_textSize");if(ts)document.documentElement.setAttribute("data-text",ts)}catch(e){}</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+<div class="sidebar-header">
+<div class="sidebar-logo"><div class="sidebar-logo-icon">📦</div><div>Parcel Quest<div class="sidebar-tag">Old World ledger</div></div></div>
+</div>
+<nav class="nav">
+<div class="nav-item active" data-section="today" onclick="showSection('today')"><span>🌅</span> Today <span class="badge warn" id="navTodayCount" style="display:none">0</span></div>
+<div class="nav-item" data-section="dashboard" onclick="showSection('dashboard')"><span>🏠</span> Dashboard</div>
+<div class="nav-item" data-section="parcels" onclick="showSection('parcels')"><span>📦</span> Parcels <span class="badge" id="navParcelCount">0</span></div>
+<div class="nav-item" data-section="pickup" onclick="showSection('pickup')"><span>🔑</span> Pickup Codes <span class="badge warn" id="navPickupCount">0</span></div>
+<div class="nav-item" onclick="openImport()"><span>📥</span> Import</div>
+<div class="nav-item" data-section="prices" onclick="showSection('prices')"><span>💰</span> Price Tracker</div>
+<div class="nav-item" data-section="nuj" onclick="showSection('nuj')"><span>🚚</span> NUJ Estimator</div>
+<div class="nav-item" data-section="quests" onclick="showSection('quests')"><span>⚔️</span> Quests <span class="badge warn" id="navQuestCount" style="display:none">0</span></div>
+<div class="nav-item" data-section="settings" onclick="showSection('settings')"><span>⚙️</span> Settings</div>
+</nav>
+<div class="sidebar-footer">
+<div id="sidebarLevel">Lv. 1 Parcel Novice</div>
+<div id="saveIndicator" style="margin-top:4px;font-size:0.65rem;color:var(--text-muted);">💾 autosaved</div>
+<div class="build-info"></div>
+<div id="syncStatus" class="sync-status" onclick="syncNow(true)" role="button" tabindex="0">☁️ not set up</div>
+<div class="side-text"><button class="btn" onclick="bumpTextSize(-1)" aria-label="Smaller text">A−</button><button class="btn" onclick="bumpTextSize(1)" aria-label="Larger text">A+</button></div>
+<button class="btn side-theme" onclick="toggleTheme()" title="Switch between dark and light">🌗 Theme</button>
+<div style="margin-top:6px;">v3.0</div>
+</div>
+</aside>
+<div class="sidebar-backdrop" onclick="toggleSidebar()"></div>
+<main class="main" id="main">
+<input type="file" id="csvInput" accept=".csv" style="display:none" onchange="handleFileSelect(event)">
+
+<!-- ========== DASHBOARD ========== -->
+<div class="section active" id="section-today">
+<div class="page-header">
+<div><div class="page-title">🌅 Today</div><div class="page-subtitle" id="todaySubtitle">Old World ledger — the days before Daybreak</div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-primary hide-phone" onclick="openImport()">📥 Import</button><button class="btn" onclick="exportReminderCalendar()">📅 Add to calendar (.ics)</button><button class="btn" id="notifyBtn" onclick="toggleNotifications()">🔔 Notify me</button></div>
+</div>
+<div class="card" id="welcomeCard" style="display:none">
+<div class="card-header"><div class="card-title">👋 Welcome to Parcel Quest</div></div>
+<div style="font-size:0.88rem;color:var(--text-secondary);line-height:1.7;padding-bottom:10px;">
+<p>Nothing here yet. Add your first parcels, bring your data back from a backup or your Gist, or look around with a few sample parcels.</p>
+</div>
+<div class="imp-actions"><button class="btn btn-primary" onclick="openImport('shots')">📸 Import from screenshots</button><button class="btn" onclick="openRestore()">♻️ Restore from Gist / backup</button><button class="btn" onclick="loadDemoData()">🧪 Try sample data</button></div>
+</div>
+<div id="todayStats" class="td-stats"></div>
+<div id="todayQuests"></div>
+<div id="todayRun"></div>
+<div class="card"><div class="card-header"><div class="card-title">⚡ Needs attention</div><span class="imp-note" id="todayCount"></span></div><div id="todayList"></div></div>
+<div class="td-two">
+<div class="card"><div class="card-header"><div class="card-title">🛍️ Sale radar</div></div><div id="saleRadar"></div></div>
+<div class="card"><div class="card-header"><div class="card-title">📊 Weekly review</div></div><div id="weeklyReview"></div></div>
+</div>
+<div class="card"><div class="card-header"><div class="card-title">⚙️ Reminder settings</div></div><div id="reminderSettings"></div></div>
+</div>
+
+<div class="section" id="section-dashboard">
+<div class="page-header">
+<div><div class="page-title">🏠 Dashboard</div><div class="page-subtitle">Your parcel tracking command center</div></div>
+<details class="data-tools"><summary>🧰 Data tools</summary><div class="data-tools-row">
+<button class="btn btn-primary" onclick="triggerImport()">📁 Import CSV</button>
+<button class="btn" onclick="exportCSV()">💾 Export CSV</button>
+<button class="btn btn-info" onclick="exportJSON()">📋 Copy JSON</button>
+<button class="btn btn-success" onclick="importJSON()">📋 Paste JSON</button>
+</div></details>
+</div>
+
+<div class="level-card card">
+<div class="level-badge" id="levelBadge"><span id="levelNum">1</span><small>LVL</small></div>
+<div class="level-info">
+<div class="level-title" id="levelTitle">Parcel Novice</div>
+<div class="level-subtitle" id="levelSubtitle">Track parcels to gain XP and level up!</div>
+<div class="xp-bar-container"><div class="xp-bar" id="xpBar" style="width:0%"></div></div>
+<div class="xp-text"><span id="xpCurrent">0 XP</span><span id="xpNext">100 XP to next level</span></div>
+</div>
+<div class="xp-gain"><div class="big" id="totalXP">0</div><div class="small">Total XP</div></div>
+</div>
+
+<div class="stats-grid" id="dashStats">
+<div class="stat-card" onclick="showSection('parcels')"><div class="stat-icon">📦</div><div class="stat-value" id="dashTotal">0</div><div class="stat-label">Total Parcels</div></div>
+<div class="stat-card" onclick="showSection('parcels');setFilter('Delivered')"><div class="stat-icon">✅</div><div class="stat-value" id="dashDelivered">0</div><div class="stat-label">Delivered</div></div>
+<div class="stat-card" onclick="showSection('parcels');setFilter('Pending')"><div class="stat-icon">⏳</div><div class="stat-value" id="dashPending">0</div><div class="stat-label">Pending</div></div>
+<div class="stat-card" onclick="showSection('parcels');setFilter('Scheduled')"><div class="stat-icon">📅</div><div class="stat-value" id="dashScheduled">0</div><div class="stat-label">Scheduled</div></div>
+<div class="stat-card" onclick="showSection('pickup')"><div class="stat-icon">🔑</div><div class="stat-value" id="dashPickup">0</div><div class="stat-label">With Code</div></div>
+<div class="stat-card"><div class="stat-icon">💰</div><div class="stat-value" id="dashSpent">0</div><div class="stat-label">Total Spent (RM)</div></div>
+</div>
+
+<div class="breakdown-grid">
+<div class="card"><div class="card-header"><div class="card-title">📱 By Platform</div></div><div id="dashPlatformBars"></div></div>
+<div class="card"><div class="card-header"><div class="card-title">🏷️ By Category</div></div><div id="dashCategoryBars"></div></div>
+<div class="card"><div class="card-header"><div class="card-title">👤 For Whom</div></div><div id="dashForBars"></div></div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">🏆 Achievements</div><div class="card-subtitle">Keep tracking to unlock more!</div></div>
+<div class="achievements-grid" id="dashAchievements"></div>
+</div>
+</div>
+
+<!-- ========== PARCELS ========== -->
+<div class="section" id="section-parcels">
+<div class="page-header">
+<div><div class="page-title">📦 All Parcels</div><div class="page-subtitle">Manage and track every parcel</div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-primary hide-phone" onclick="openImport()">📥 Import</button><button class="btn hide-phone" onclick="addParcel()">➕ Add Parcel</button></div>
+</div>
+
+<div class="stats-grid" id="parcelStats">
+<div class="stat-card active" data-filter="all" onclick="setFilter('all')"><div class="stat-icon">📦</div><div class="stat-value" id="pTotal">0</div><div class="stat-label">All</div></div>
+<div class="stat-card" data-filter="Delivered" onclick="setFilter('Delivered')"><div class="stat-icon">✅</div><div class="stat-value" id="pDelivered">0</div><div class="stat-label">Delivered</div></div>
+<div class="stat-card" data-filter="Pending" onclick="setFilter('Pending')"><div class="stat-icon">⏳</div><div class="stat-value" id="pPending">0</div><div class="stat-label">Pending</div></div>
+<div class="stat-card" data-filter="Scheduled" onclick="setFilter('Scheduled')"><div class="stat-icon">📅</div><div class="stat-value" id="pScheduled">0</div><div class="stat-label">Scheduled</div></div>
+<div class="stat-card" data-filter="Cancelled" onclick="setFilter('Cancelled')"><div class="stat-icon">❌</div><div class="stat-value" id="pCancelled">0</div><div class="stat-label">Cancelled</div></div>
+<div class="stat-card" data-filter="Refunded" onclick="setFilter('Refunded')"><div class="stat-icon">💰</div><div class="stat-value" id="pRefunded">0</div><div class="stat-label">Refunded</div></div>
+</div>
+
+<div class="controls">
+<div class="search-box"><input type="text" id="searchInput" placeholder="Search tracking, item..." oninput="renderParcels()"></div>
+<select class="filter-select" id="platformFilter" onchange="renderParcels()"><option value="">All Platforms</option></select>
+<select class="filter-select" id="categoryFilter" onchange="renderParcels()"><option value="">All Categories</option></select>
+<select class="filter-select" id="forFilter" onchange="renderParcels()"><option value="">For: everyone</option></select>
+<select class="filter-select" id="boughtFilter" onchange="renderParcels()"><option value="">Assisted by: anyone</option></select>
+<select class="filter-select" id="sortFilter" onchange="setSort(this.value)" aria-label="Sort order"><option value="newest">Sort: newest first</option><option value="oldest">Sort: oldest first</option><option value="price">Sort: price, high to low</option><option value="eta">Sort: delivery date, soonest</option></select>
+</div>
+
+<div class="table-container">
+<div class="table-header">
+<span class="table-count" id="parcelTableCount">0 parcels</span>
+<div class="pager" id="pagerTop"></div>
+</div>
+<div style="overflow-x:auto;">
+<table>
+<thead><tr><th class="col-id">#</th><th class="col-platform">Platform</th><th>Tracking</th><th>Item</th><th class="col-qty">Qty</th><th class="col-price">Price</th><th class="col-status">Status</th><th>For</th><th class="col-actions">Actions</th></tr></thead>
+<tbody id="parcelTable"></tbody>
+</table>
+</div>
+<div class="table-footer"><div class="pager" id="pagerBottom"></div></div>
+</div>
+</div>
+
+<!-- ========== PICKUP CODES ========== -->
+<div class="section" id="section-pickup">
+<div class="page-header">
+<div><div class="page-title">🔑 Pickup Codes</div><div class="page-subtitle">Branch is based on who the parcel is for — not platform. L- = Lambak, S- = Sengkurong</div></div>
+<button class="btn btn-primary" onclick="openCollect()">🚶 Pickup run</button><button class="btn" onclick="openImport('pickup')">🔑 Import a pickup</button>
+</div>
+<div id="pickupLatest"></div>
+<div id="pickupLog"></div>
+
+<div class="card" style="margin-bottom:16px;">
+<div class="card-header"><div class="card-title">📍 Branch Legend</div><div class="card-subtitle">Pickup point is chosen based on who the parcel is for — not the platform</div></div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:0.85rem;">
+<div style="display:flex;align-items:center;gap:6px;"><span class="pickup-code pickup-l">L-XXXX</span> <span>→ 🏠 Lambak branch (Aisyah's area)</span></div>
+<div style="display:flex;align-items:center;gap:6px;"><span class="pickup-code pickup-s">S-XXXX</span> <span>→ 🏠 Sengkurong branch (San's area)</span></div>
+</div>
+<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:0.78rem;color:var(--text-secondary);">
+💡 Parcels can come from any platform (Shopee, Shopee Direct, Lazada, TikTok, Temu) and will be sent to whichever branch is closer to the person it is for.
+</div>
+</div><div class="stats-grid" id="pickupStats">
+<div class="stat-card active" data-pfilter="all" onclick="setPickupFilter('all')"><div class="stat-icon">🔑</div><div class="stat-value" id="puTotal">0</div><div class="stat-label">All Codes</div></div>
+<div class="stat-card" data-pfilter="L-" onclick="setPickupFilter('L-')"><div class="stat-icon">💙</div><div class="stat-value" id="puLazada">0</div><div class="stat-label">L- Lambak (Aisyah)</div></div>
+<div class="stat-card" data-pfilter="S-" onclick="setPickupFilter('S-')"><div class="stat-icon">🧡</div><div class="stat-value" id="puShopee">0</div><div class="stat-label">S- Sengkurong (San)</div></div>
+<div class="stat-card" data-pfilter="ready" onclick="setPickupFilter('ready')"><div class="stat-icon">✅</div><div class="stat-value" id="puReady">0</div><div class="stat-label">Ready to Collect</div></div>
+<div class="stat-card" data-pfilter="queued" onclick="setPickupFilter('queued')"><div class="stat-icon">⏳</div><div class="stat-value" id="puQueued">0</div><div class="stat-label">Awaiting Code</div></div>
+<div class="stat-card" data-pfilter="empty" onclick="setPickupFilter('empty')"><div class="stat-icon">❓</div><div class="stat-value" id="puEmpty">0</div><div class="stat-label">No Code</div></div>
+</div>
+
+<div class="controls">
+<div class="search-box"><input type="text" id="pickupSearch" placeholder="Search pickup code or tracking..." oninput="renderPickup()"></div>
+<select class="filter-select" id="pickupStatusFilter" onchange="renderPickup()"><option value="">All Statuses</option><option value="Pending">Pending</option><option value="Scheduled">Scheduled</option><option value="Delivered">Delivered</option></select>
+</div>
+
+<div class="table-container">
+<div class="table-header"><span class="table-count" id="pickupTableCount">0 parcels</span></div>
+<div style="overflow-x:auto;">
+<table>
+<thead><tr><th class="col-id">#</th><th>Pickup Code</th><th>Branch</th><th>Platform</th><th>Tracking</th><th>Item</th><th class="col-price">Price</th><th class="col-status">Status</th><th>For</th></tr></thead>
+<tbody id="pickupTable"></tbody>
+</table>
+</div>
+</div>
+</div>
+
+<!-- ========== PRICE TRACKER ========== -->
+<div class="section" id="section-prices">
+<div class="page-header">
+<div><div class="page-title">💰 Price Tracker</div><div class="page-subtitle">Monitor price changes across platforms</div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button class="btn btn-primary" onclick="addPriceEntry()">➕ Add Price Entry</button>
+<button class="btn btn-success" onclick="extractPricesFromParcels()">📦 Extract from Parcels</button>
+<button class="btn btn-info" onclick="showPriceMatches()">🔍 Find Matches</button>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">📈 Price Trends</div><div class="card-subtitle">Items with multiple price records</div></div>
+<div id="priceTrackerContent">
+<div class="empty-state"><div class="empty-state-icon">📊</div><div>Add price entries to track how prices change over time.</div></div>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">🔍 Cross-Platform Compare</div><div class="card-subtitle">Same item, different platforms</div></div>
+<div id="crossPlatformContent"></div>
+</div>
+</div>
+
+<!-- ========== NUJ ESTIMATOR ========== -->
+<div class="section" id="section-nuj">
+<div class="page-header">
+<div><div class="page-title">🚚 NUJ Estimator</div><div class="page-subtitle">Estimate collection costs for Limbang to Brunei deliveries</div></div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">📋 Parcel Details</div><div class="card-subtitle">Enter info to get an estimate</div></div>
+<div class="estimator-form">
+<div class="form-group"><label>Platform</label><select id="estPlatform" onchange="calculateEstimate()"><option value="Shopee">Shopee</option><option value="Lazada">Lazada</option><option value="TikTok">TikTok</option><option value="Shopee Direct">Shopee Direct</option><option value="Temu">Temu</option></select></div>
+<div class="form-group"><label>Quantity (items)</label><input type="number" id="estQty" value="5" min="1" oninput="calculateEstimate()"></div>
+<div class="form-group"><label>Category</label><select id="estCategory" onchange="calculateEstimate()"><option value="Beauty Care">Beauty Care</option><option value="Health Care">Health Care</option><option value="Fashion Acc">Fashion Acc</option><option value="Elec. Appl.">Elec. Appl.</option><option value="Garment">Garment</option><option value="Others">Others</option></select></div>
+<div class="form-group"><label>Price (RM)</label><input type="number" id="estPrice" value="100" min="0" oninput="calculateEstimate()"></div>
+</div>
+<div class="estimate-result">
+<div class="big" id="estimateAmount">$5.00</div>
+<div class="note" id="estimateNote">Estimated NUJ collection cost</div>
+<div class="estimate-breakdown" id="estimateBreakdown"></div>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">📊 NUJ Cost History</div><div class="card-subtitle">Actual costs from tracked parcels</div></div>
+<div id="nujHistoryContent"></div>
+</div>
+</div>
+
+<!-- ========== SIDE QUESTS ========== -->
+<div class="section" id="section-quests">
+<div class="page-header">
+<div><div class="page-title">⚔️ Quests</div><div class="page-subtitle">Real errands, real rewards. Level up the party.</div></div>
+</div>
+<div id="questsRoot">
+<div class="imp-tabs" id="questTabs"></div>
+<div id="questPane"></div>
+</div>
+</div>
+
+<!-- ========== SETTINGS ========== -->
+<div class="section" id="section-settings">
+<div class="page-header">
+<div><div class="page-title">⚙️ Settings</div><div class="page-subtitle">Manage your data and preferences</div></div>
+</div>
+
+<div class="card" id="pwaCard">
+<div class="card-header"><div class="card-title">📲 Install the app</div></div>
+<div id="pwaBody" class="imp-hint"></div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">📁 Data Management</div></div>
+<div class="settings-row">
+<div><div class="settings-label">Import CSV</div><div class="settings-desc">Load parcels from your existing CSV tracker</div></div>
+<button class="btn btn-primary" onclick="triggerImport()">📁 Import</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Export CSV</div><div class="settings-desc">Download all parcels as a CSV file</div></div>
+<button class="btn" onclick="exportCSV()">💾 Export</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Export JSON</div><div class="settings-desc">Copy all data as JSON to clipboard for cross-device transfer</div></div>
+<button class="btn btn-info" onclick="exportJSON()">📋 Copy JSON</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Import JSON</div><div class="settings-desc">Paste JSON data from another device (replaces everything)</div></div>
+<button class="btn btn-success" onclick="importJSON()">📋 Paste JSON</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Import &amp; merge / Restore</div><div class="settings-desc">Add missing parcels from a file, pasted JSON or your Gist history — keeps what you have</div></div>
+<button class="btn btn-primary" onclick="openRestore()">♻️ Open</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Export Price History</div><div class="settings-desc">Download price tracking data as CSV</div></div>
+<button class="btn" onclick="exportPriceCSV()">💾 Export Prices</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Save Now</div><div class="settings-desc">Force-save all data to localStorage immediately</div></div>
+<button class="btn btn-success" onclick="saveData();showToast('💾 Data saved!', 'success');">💾 Save Now</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Sample data</div><div class="settings-desc">Add a few clearly fake parcels (marked "demo") to look around. Delete them any time. Your own data is never replaced.</div></div>
+<button class="btn btn-warning" onclick="loadDemoData()">🧪 Add samples</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Clear All Data</div><div class="settings-desc">Remove all parcels and reset progress. Cannot be undone.</div></div>
+<button class="btn btn-danger" onclick="clearAll()">🗑️ Clear All</button>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">📊 Stats Summary</div></div>
+<div id="settingsStats"></div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">🔍 Duplicate Checker</div><div class="card-subtitle">Find parcels with the same tracking number</div></div>
+<div id="duplicateCheckerContent">
+<div class="empty-state"><div class="empty-state-icon">🔍</div><div>Click the button below to scan for duplicate tracking numbers.</div></div>
+</div>
+<div style="margin-top:12px;display:flex;gap:8px;">
+<button class="btn btn-primary" onclick="findDuplicates()">🔍 Find Duplicates</button>
+<button class="btn btn-danger" onclick="removeDuplicatePrompt()">🗑️ Remove Duplicate</button>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">🔠 Text size</div></div>
+<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-bottom:10px;">
+<p>Makes all text in the app larger or smaller on this device. You can also use A− / A+ in the side menu.</p>
+</div>
+<div class="text-size-row" role="group" aria-label="Text size">
+<button class="text-size-btn" data-size="sm" onclick="setTextSize('sm')"><span style="font-size:0.85rem">Aa</span><small>Small</small></button>
+<button class="text-size-btn" data-size="md" onclick="setTextSize('md')"><span style="font-size:1.05rem">Aa</span><small>Normal</small></button>
+<button class="text-size-btn" data-size="lg" onclick="setTextSize('lg')"><span style="font-size:1.25rem">Aa</span><small>Large</small></button>
+<button class="text-size-btn" data-size="xl" onclick="setTextSize('xl')"><span style="font-size:1.5rem">Aa</span><small>Extra large</small></button>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">🛟 Backups</div></div>
+<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-bottom:10px;">
+<p>Automatic copies are kept on this device: one a day, plus a safety copy whenever a save, sync or import would shrink your list. <strong>Restore</strong> brings one back (your current data is backed up first). Download a file now and then and keep it outside this browser.</p>
+</div>
+<div class="imp-actions"><button class="btn btn-primary" onclick="ParcelBackup.downloadCurrent()">💾 Download backup file</button><button class="btn" onclick="ParcelBackup.snapshotNow('Manual backup','safety');ParcelBackup.render();showToast('🛟 Backup saved','success')">➕ Back up now</button><button class="btn btn-primary" onclick="openRestore()">♻️ Import &amp; merge / Restore</button></div>
+<div id="backupList"></div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">🤖 AI Import (Claude)</div></div>
+<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-bottom:10px;">
+<p>Reads screenshots and receipts to fill in parcels. Your key is stored <strong>only on this device</strong> (never in the repo, exports or Gist) and sent only to api.anthropic.com. Each screenshot costs a fraction of a cent. Get a key at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener" style="color:var(--accent);">console.anthropic.com</a>.</p>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Anthropic API Key</div><div class="settings-desc">sk-ant-…</div></div>
+<input type="password" id="aiKey" placeholder="sk-ant-xxxxxxxx" autocomplete="off" class="imp-input">
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Model</div><div class="settings-desc">Sonnet is a good balance; Haiku is cheapest</div></div>
+<select id="aiModel" class="imp-input"><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5 (cheapest)</option><option value="claude-opus-5-5">Opus 5.5 (most accurate)</option></select>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Save</div><div class="settings-desc">Keep these settings on this device</div></div>
+<button class="btn btn-primary" onclick="saveAiSettings()">💾 Save</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Fix tracking numbers</div><div class="settings-desc">Remove leftover SPX… tails from saved Shopee tracking numbers</div></div>
+<button class="btn" onclick="fixTrackingTails()">🔧 Fix now</button>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">☁️ GitHub Gist Sync</div></div>
+<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;padding-bottom:14px;">
+<p>Sync your data across devices using a GitHub Gist. Free, private, and persistent.</p>
+<p style="margin-top:8px;padding:10px;background:var(--surface-raised);border-radius:8px;border:1px solid var(--border);">
+<strong>How to create your token:</strong><br>
+1. Go to <a href="https://github.com/settings/tokens/new" target="_blank" style="color:var(--accent);">github.com/settings/tokens/new</a><br>
+2. Select <strong>"Tokens (classic)"</strong> (NOT Fine-grained)<br>
+3. Enter a note like "Parcel Quest"<br>
+4. Set expiration (e.g. 90 days)<br>
+5. ✅ Check only the <strong>"gist"</strong> scope box<br>
+6. Click <strong>Generate token</strong> at the bottom<br>
+7. <strong>Copy the token immediately</strong> (you won't see it again!)<br>
+8. Paste it below
+</p>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">GitHub Token</div><div class="settings-desc">Create a token at github.com/settings/tokens (only 'gist' scope needed)</div></div>
+<input type="password" id="gistToken" placeholder="ghp_xxxxxxxxxxxx" style="width:180px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:0.8rem;" onchange="saveGistToken()">
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Gist ID</div><div class="settings-desc">Leave blank to create a new gist on first upload</div></div>
+<input type="text" id="gistId" placeholder="Optional gist ID" style="width:180px;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:0.8rem;" onchange="saveGistId()">
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Upload to Gist</div><div class="settings-desc">Save current data to your GitHub Gist</div></div>
+<button class="btn btn-primary" onclick="uploadToGist()">☁️ Upload</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Download from Gist</div><div class="settings-desc">Load data from your GitHub Gist (replaces local data)</div></div>
+<button class="btn btn-success" onclick="downloadFromGist()">☁️ Download</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Merge from Gist</div><div class="settings-desc">Add missing parcels from Gist without deleting local ones</div></div>
+<button class="btn btn-info" onclick="mergeFromGist()">🔀 Merge</button>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Auto-sync</div><div class="settings-desc">Merge from the Gist when the app opens, and upload a few seconds after each change. Needs the Gist ID and token above.</div></div>
+<label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+<input type="checkbox" id="autoSync" onchange="saveAutoSync()" style="accent-color:var(--accent);width:18px;height:18px;">
+<span style="font-size:0.85rem;">Enable</span>
+</label>
+</div>
+<div class="settings-row">
+<div><div class="settings-label">Sync now</div><div class="settings-desc">Pull, merge and upload right away. Parcels you delete stay deleted on every device.</div></div>
+<button class="btn btn-primary" onclick="syncNow(true)">☁️ Sync now</button>
+</div>
+</div>
+
+<div class="card">
+<div class="card-header"><div class="card-title">ℹ️ About</div></div>
+<div style="font-size:0.85rem;color:var(--text-secondary);line-height:1.7;">
+<p><strong>Parcel Quest v2.0</strong> — Gamified parcel tracker for Shopee, Shopee Direct, Lazada, TikTok and Temu.</p>
+<p>Built for NUJ courier tracking (Limbang to Brunei) with pickup code management.</p>
+<p>Features: CSV import/export, price tracking, NUJ cost estimation, side quests, achievements.</p>
+<p style="margin-top:8px;">💡 Tip: Bookmark this page to your home screen for app-like experience.</p>
+</div>
+</div>
+</div>
+<div class="build-info" aria-label="App build"></div>
+</main>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-overlay" id="importModal" onclick="if(event.target===this)closeImport()">
+<div class="modal import-modal">
+<button class="modal-close" onclick="closeImport()">&times;</button>
+<h2>📥 Import Parcels</h2>
+<div class="imp-tabs">
+<button type="button" id="impTabShots" class="imp-tab active" onclick="switchImportTab('shots')">📸 Screenshots &amp; receipts</button>
+<button type="button" id="impTabPaste" class="imp-tab" onclick="switchImportTab('paste')">📋 Paste tracking numbers</button>
+<button type="button" id="impTabPickup" class="imp-tab" onclick="switchImportTab('pickup')">🔑 NUJ pickup</button>
+</div>
+<div id="impShots">
+<div class="imp-warnbox" id="impKeyWarn">Add your Anthropic API key in <a href="#" onclick="closeImport();showSection('settings');return false;">Settings</a> to read screenshots.</div>
+<label class="imp-drop" id="impDrop">
+<input type="file" id="impFile" accept="image/*,application/pdf" multiple hidden onchange="importFilesChosen(this.files);this.value=''">
+<div style="font-size:1.6rem;">📸</div>
+<div><strong>Tap to choose</strong>, drop files, or paste an image</div>
+<div class="imp-hint">Shopee / Shopee Direct / Temu order pages, TikTok and Lazada receipts, PDFs. Include the tracking number if it is only in a chat caption.</div>
+</label>
+<div id="impFileList" class="imp-files"></div>
+<textarea id="impNotes" rows="2" class="imp-text" placeholder="Optional: tracking numbers or notes (e.g. 680000000000001)"></textarea>
+<div class="imp-actions"><button class="btn btn-primary" id="impReadBtn" onclick="importReadFiles()" disabled>✨ Read with Claude</button><button class="btn" onclick="importClearFiles()">Clear</button><span id="impStatus" class="imp-note"></span></div>
+</div>
+<div id="impPickup" style="display:none;">
+<label class="imp-drop" id="impPkDrop">
+<input type="file" id="impPkFile" accept="image/*,application/pdf" multiple hidden onchange="pickupFilesChosen(this.files);this.value=''">
+<div style="font-size:1.6rem;">🔑</div>
+<div><strong>Tap to choose</strong> the NUJ screenshots</div>
+<div class="imp-hint">Screenshots or PDFs of a <em>Pickup Details</em> page and its parcels (matched by tracking number), or of the <em>Pickup List</em> (builds your pickup log). A long scrolling screenshot is fine. Names, emails and phone numbers are ignored.</div>
+</label>
+<div id="impPkFileList" class="imp-files"></div>
+<div class="imp-actions"><button class="btn btn-primary" id="impPkReadBtn" onclick="pickupRead()" disabled>✨ Read pickup</button><button class="btn" onclick="pickupClear()">Clear</button><span id="impPkStatus" class="imp-note"></span></div>
+<div id="impPkPreview"></div>
+<div id="impPkFooter" class="imp-footer" style="display:none;"><span id="impPkCount" class="imp-note"></span><button class="btn btn-primary" id="impPkConfirm" onclick="pickupConfirm()">✅ Record pickup</button></div>
+</div>
+<div id="impPaste" style="display:none;">
+<textarea id="impText" rows="5" class="imp-text" placeholder="Paste tracking numbers — one per line, or any text containing them.&#10;MY200000000001USPXLM102…&#10;SPXMY000000000001&#10;680000000000001"></textarea>
+<div class="imp-hint">Shopee SPX: <code>SPXMY…</code> is kept whole; <code>MY…U</code> + <code>SPX…</code> is trimmed to <code>MY…U</code>.</div>
+<div class="imp-actions"><button class="btn btn-primary" onclick="importFromPaste()">🔍 Find tracking numbers</button></div>
+</div>
+<div id="impPreview"></div>
+<div id="impFooter" class="imp-footer" style="display:none;"><span id="impCount" class="imp-note"></span><button class="btn btn-primary" id="impConfirmBtn" onclick="importConfirm()">✅ Import selected</button></div>
+</div>
+</div>
+
+<!-- Restore / Import & merge Modal -->
+<div class="modal-overlay" id="restoreModal" onclick="if(event.target===this)closeRestore()">
+<div class="modal import-modal">
+<button class="modal-close" onclick="closeRestore()">&times;</button>
+<h2>♻️ Import &amp; merge / Restore</h2>
+<p class="imp-hint" style="margin-bottom:12px;">Merge adds what is missing and keeps everything you have now. A backup of your current data is saved before any change.</p>
+<div class="card" style="margin-bottom:12px;">
+<div class="card-header"><div class="card-title">☁️ From Gist history</div></div>
+<div class="imp-hint" style="margin-bottom:8px;">Every upload to your gist is kept as a revision. Load the list, find the one with the most parcels (★), and tap <strong>Merge</strong>.</div>
+<div class="estimator-form" style="margin-bottom:0;">
+<div class="form-group"><label>Gist ID</label><input type="text" id="rsGistId" class="imp-input" autocomplete="off" placeholder="from Settings → Gist Sync"></div>
+<div class="form-group"><label>GitHub token (gist scope)</label><input type="password" id="rsToken" class="imp-input" autocomplete="off" placeholder="ghp_… (needed for a private gist)"></div>
+</div>
+<div class="imp-actions"><button class="btn btn-primary" onclick="loadGistHistory()">📜 Load revisions</button><span id="rsStatus" class="imp-note"></span></div>
+<div id="rsRevisions"></div>
+</div>
+<div class="card" style="margin-bottom:0;">
+<div class="card-header"><div class="card-title">📄 From a file or pasted JSON</div></div>
+<input type="file" accept=".json,application/json,text/plain" onchange="restoreFileChosen(this)" style="margin-bottom:8px;font-size:0.8rem;">
+<textarea id="rsText" rows="4" class="imp-text" placeholder="…or paste the JSON here (a full export, or just the parcels list)"></textarea>
+<div class="imp-actions"><button class="btn btn-primary" onclick="restoreFromText('merge')">➕ Merge</button><button class="btn" onclick="restoreFromText('replace')">Replace everything</button></div>
+</div>
+</div>
+</div>
+
+<!-- Pickup run -->
+<div class="modal-overlay" id="collectModal" onclick="if(event.target===this)closeCollect()">
+<div class="modal import-modal">
+<button class="modal-close" onclick="closeCollect()">&times;</button>
+<h2>🚶 Pickup run</h2>
+<p class="imp-hint" style="margin-bottom:10px;">Tick what you collected. Each one is marked Delivered today, and a run of 3 or more earns a bonus.</p>
+<div id="collectBody"></div>
+<div class="imp-footer"><span id="collectCount" class="imp-note">0 selected</span><button class="btn btn-primary" id="collectBtn" onclick="confirmCollect()" disabled>✓ Mark collected</button></div>
+</div>
+</div>
+
+<!-- Add estimated dates -->
+<div class="modal-overlay" id="etaModal" onclick="if(event.target===this)closeEtaQueue()">
+<div class="modal import-modal" style="max-width:520px;">
+<button class="modal-close" onclick="closeEtaQueue()">&times;</button>
+<h2>📅 Add estimated dates</h2>
+<p class="imp-hint" style="margin-bottom:10px;">Use the date from the order page. Reminders can only help once a parcel has one.</p>
+<div id="etaBody"></div>
+</div>
+</div>
+
+<!-- Arcade game overlay -->
+<div class="game-overlay" id="gameOverlay" role="dialog" aria-label="Arcade game">
+<div class="game-sheet">
+<div class="game-head"><div id="gameTitle" class="game-title"></div><button class="game-x" onclick="Arcade.close()" aria-label="Close game">✕</button></div>
+<div id="gameBody" class="game-body"></div>
+<div id="gameFoot" class="imp-note"></div>
+</div>
+</div>
+
+<!-- Chest reveal -->
+<div class="modal-overlay" id="revealModal" onclick="if(event.target===this)this.classList.remove('show')">
+<div class="modal" style="max-width:360px;text-align:center;"><div id="revealBody"></div></div>
+</div>
+
+<!-- Add Parcel Modal -->
+<div class="modal-overlay" id="addParcelModal" onclick="if(event.target===this)closeAddParcelModal()">
+<div class="modal" style="max-width:520px;max-height:85vh;">
+<button class="modal-close" onclick="closeAddParcelModal()">&times;</button>
+<h2>📦 Register New Parcel</h2>
+<div style="overflow-y:auto;max-height:65vh;padding-right:8px;">
+
+<details class="ap-shot" id="apShot">
+<summary>📸 Fill from a screenshot <span class="imp-note">(optional)</span></summary>
+<div class="imp-hint" style="margin:8px 0;">Attach an order page, receipt or PDF and Claude fills in the form below. Check the values before you save. Needs your API key in Settings.</div>
+<input type="file" id="apShotFile" accept="image/*,application/pdf" style="font-size:0.8rem;max-width:100%;">
+<div class="imp-actions"><button type="button" class="btn btn-primary" id="apShotBtn" onclick="apReadShot()">✨ Read with Claude</button><span id="apShotStatus" class="imp-note"></span></div>
+</details>
+
+<div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin:14px 0 8px;">Tracking Information</div>
+<div class="form-group"><label>Tracking Number *</label><input type="text" id="apTracking" placeholder="Enter tracking number"></div>
+
+<div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin:14px 0 8px;">Who</div>
+<div class="form-group"><label>For *</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apFor" value="San" style="accent-color:var(--accent);"> San</label>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apFor" value="Aisyah" checked style="accent-color:var(--accent);"> Aisyah</label>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apFor" value="Joel" style="accent-color:var(--accent);"> Joel</label>
+</div>
+</div>
+<div class="form-group"><label>Assisted by <span style="font-weight:400;color:var(--text-muted)">(who helped order it)</span></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apBought" value="San" checked style="accent-color:var(--accent);"> San</label>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apBought" value="KW Liang" style="accent-color:var(--accent);"> KW Liang</label>
+</div>
+</div>
+
+<div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin:14px 0 8px;">Item Information</div>
+<div class="form-group"><label>Category *</label>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;" id="apCategoryChips">
+<button type="button" class="cat-chip" data-cat="BEAUTY CARE PRODUCT" onclick="selectCat(this)">BEAUTY CARE PRODUCT</button><button type="button" class="cat-chip" data-cat="CAR BODY ACCESSORIES" onclick="selectCat(this)">CAR BODY ACCESSORIES</button><button type="button" class="cat-chip" data-cat="CAR PARTS" onclick="selectCat(this)">CAR PARTS</button><button type="button" class="cat-chip" data-cat="CLOTHING" onclick="selectCat(this)">CLOTHING</button><button type="button" class="cat-chip" data-cat="COMPUTER ACCESSORIES" onclick="selectCat(this)">COMPUTER ACCESSORIES</button><button type="button" class="cat-chip" data-cat="ELECTRICAL APPLIANCES" onclick="selectCat(this)">ELECTRICAL APPLIANCES</button><button type="button" class="cat-chip" data-cat="EYEWEAR" onclick="selectCat(this)">EYEWEAR</button><button type="button" class="cat-chip" data-cat="FASHION ACCESSORIES" onclick="selectCat(this)">FASHION ACCESSORIES</button><button type="button" class="cat-chip" data-cat="FISHING KITS" onclick="selectCat(this)">FISHING KITS</button><button type="button" class="cat-chip" data-cat="GARMENT" onclick="selectCat(this)">GARMENT</button><button type="button" class="cat-chip" data-cat="HEALTHCARE PRODUCT" onclick="selectCat(this)">HEALTHCARE PRODUCT</button><button type="button" class="cat-chip" data-cat="HOME FITTINGS" onclick="selectCat(this)">HOME FITTINGS</button><button type="button" class="cat-chip" data-cat="KITCHENWARE" onclick="selectCat(this)">KITCHENWARE</button><button type="button" class="cat-chip" data-cat="PERFUME" onclick="selectCat(this)">PERFUME</button><button type="button" class="cat-chip" data-cat="PHONE ACCESSORIES" onclick="selectCat(this)">PHONE ACCESSORIES</button><button type="button" class="cat-chip" data-cat="PRINTED MATERIAL" onclick="selectCat(this)">PRINTED MATERIAL</button><button type="button" class="cat-chip" data-cat="SPORT SHOES" onclick="selectCat(this)">SPORT SHOES</button><button type="button" class="cat-chip" data-cat="SPORTS EQUIPMENT" onclick="selectCat(this)">SPORTS EQUIPMENT</button><button type="button" class="cat-chip" data-cat="TOYS" onclick="selectCat(this)">TOYS</button><button type="button" class="cat-chip" data-cat="WATCHES" onclick="selectCat(this)">WATCHES</button><button type="button" class="cat-chip" data-cat="OTHERS" onclick="selectCat(this)">OTHERS</button>
+</div>
+<input type="hidden" id="apCategory" value="OTHERS">
+</div>
+<div class="form-group"><label>Item Description</label><textarea id="apItem" rows="2" placeholder="Describe your items (e.g., Shirt 2pcs RM10)" style="width:100%;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:0.85rem;outline:none;resize:vertical;font-family:inherit;"></textarea></div>
+<div class="estimator-form" style="margin-bottom:0;">
+<div class="form-group"><label>Quantity</label><input type="number" id="apQty" value="1" min="1"></div>
+<div class="form-group"><label>Price (RM)</label><input type="number" id="apPrice" value="0" min="0" step="0.01"></div>
+</div>
+
+<div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin:14px 0 8px;">Dates &amp; Reminders</div>
+<div class="estimator-form" style="margin-bottom:0;">
+<div class="form-group"><label>Ordered</label><input type="date" id="apOrdered"></div>
+<div class="form-group"><label>Estimated delivery — from</label><input type="date" id="apExpected"></div>
+<div class="form-group"><label>Estimated delivery — to <span style="font-weight:400;color:var(--text-muted)">(optional)</span></label><input type="date" id="apExpectedEnd"></div>
+<div class="form-group"><label>Arrived at branch</label><input type="date" id="apArrived"></div>
+<div class="form-group"><label>Delivered</label><input type="date" id="apDelivered"></div>
+</div>
+<div class="form-group"><label>Reorder after (days)</label><input type="number" id="apReorder" min="1" placeholder="e.g. 30 for a 30-day pack (optional)"></div>
+
+<div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-weight:700;margin:14px 0 8px;">Invoice &amp; Remark</div>
+<div class="form-group"><label>Remark</label><input type="text" id="apRemark" placeholder="Any notes..."></div>
+<div class="form-group"><label>Platform *</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apPlatform" value="Shopee" checked style="accent-color:var(--accent);"> Shopee</label>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apPlatform" value="Lazada" style="accent-color:var(--accent);"> Lazada</label>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apPlatform" value="TikTok" style="accent-color:var(--accent);"> TikTok</label>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apPlatform" value="Shopee Direct" style="accent-color:var(--accent);"> Shopee Direct</label>
+<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:0.85rem;"><input type="radio" name="apPlatform" value="Temu" style="accent-color:var(--accent);"> Temu</label>
+</div>
+</div>
+<div class="form-group"><label>Status</label>
+<select id="apStatus" style="width:100%;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:0.85rem;outline:none;">
+<option value="Pending">Pending</option>
+<option value="Scheduled">Scheduled</option>
+<option value="Delivered">Delivered</option>
+<option value="Refunded">Refunded</option>
+<option value="Cancelled">Cancelled</option>
+<option value="Consolidated">Consolidated</option>
+</select>
+</div>
+<div class="estimator-form" style="margin-bottom:0;">
+<div class="form-group"><label>Pickup Code</label><input type="text" id="apPickupCode" placeholder="e.g. L-59569 or S-59233"></div>
+<div class="form-group"><label>NUJ Cost ($)</label><input type="number" id="apNujCost" value="0" min="0" step="0.01"></div>
+</div>
+
+</div>
+<div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border);padding-top:14px;">
+<button class="btn" onclick="closeAddParcelModal()">Cancel</button>
+<button class="btn btn-primary" id="submitParcelBtn" onclick="submitAddParcel()">📦 Register Parcel</button>
+</div>
+</div>
+</div>
+
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+<div class="modal">
+<button class="modal-close" onclick="closeModal()">&times;</button>
+<h2>📦 Parcel Details</h2>
+<div id="modalContent"></div>
+<div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end;">
+<button class="btn" onclick="closeModal()">Close</button>
+<button class="btn btn-info" onclick="editCurrent()">✏️ Edit</button>
+<button class="btn btn-success" onclick="cycleStatus()">Cycle Status</button>
+<button class="btn btn-danger" onclick="deleteCurrent()">Delete</button>
+</div>
+</div>
+</div>
+
+<div class="levelup-overlay" id="levelupOverlay">
+<div class="levelup-star">⭐</div>
+<div class="levelup-text" id="levelupText">Level Up!</div>
+<div class="levelup-sub" id="levelupSub">You reached Level 2</div>
+<button class="levelup-btn" onclick="closeLevelup()">Awesome! 🎉</button>
+</div>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="Main navigation">
+<button class="bn-item active" data-section="today" onclick="showSection('today')"><span class="bn-ico">🌅</span><span class="bn-lbl">Today</span><span class="bn-badge" id="bnTodayCount" style="display:none">0</span></button>
+<button class="bn-item" data-section="parcels" onclick="showSection('parcels')"><span class="bn-ico">📦</span><span class="bn-lbl">Parcels</span></button>
+<button class="bn-add" onclick="openAddSheet()" aria-label="Add a parcel">＋</button>
+<button class="bn-item" data-section="pickup" onclick="showSection('pickup')"><span class="bn-ico">🔑</span><span class="bn-lbl">Pickup</span></button>
+<button class="bn-item" data-more="1" onclick="toggleSidebar()"><span class="bn-ico">☰</span><span class="bn-lbl">More</span></button>
+</nav>
+<div class="sheet-overlay" id="addSheet" onclick="if(event.target===this)closeAddSheet()">
+<div class="sheet" role="dialog" aria-label="Add parcels">
+<div class="sheet-grip"></div>
+<div class="sheet-title">Add parcels</div>
+<button class="sheet-btn" onclick="closeAddSheet();openImport('shots')"><span>📸</span><div><strong>From screenshots or receipts</strong><small>Claude reads the order page for you</small></div></button>
+<button class="sheet-btn" onclick="closeAddSheet();openImport('paste')"><span>📋</span><div><strong>Paste tracking numbers</strong><small>One or many, any text</small></div></button>
+<button class="sheet-btn" onclick="closeAddSheet();addParcel()"><span>✍️</span><div><strong>Add manually</strong><small>Fill in the form yourself</small></div></button>
+</div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark mode">🌙</button>
+
+<script src="js/version.js"></script>
+<script src="js/model.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/parse.js"></script>
+<script src="js/reminders.js"></script>
+<script src="js/quests.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/app.js"></script>
+<script src="js/importer.js"></script>
+<script src="js/today.js"></script>
+<script src="js/collect.js"></script>
+<script src="js/etaqueue.js"></script>
+<script src="js/restore.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/games.js"></script>
+<script src="js/rpg.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/pwa.js"></script>
+<script>
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function (e) { console.warn("SW register failed", e); }); });
+}
+</script>
+<noscript style="color:#f87171;text-align:center;padding:20px;display:block;">JavaScript is required for Parcel Quest.</noscript>
+<div id="jsError" style="display:none;color:#f87171;text-align:center;padding:20px;"></div>
+<script>
+// Catch any global errors and display them
+window.onerror = function(msg, url, line, col, error) {
+  var el = document.getElementById("jsError");
+  if (el) {
+    el.style.display = "block";
+    el.innerHTML = "<strong>JavaScript Error:</strong><br>" + msg + "<br>Line: " + line;
+  }
+  console.error("Global error:", msg, "at line", line);
+};
+</script>
+</body>
+</html>
