@@ -24,11 +24,16 @@
     return "Other";
   }
   var ORDER = ["Lambak", "Sengkurong", "Other"];
+  // The pickup run is for Sengkurong (S-) parcels. A switch in the run screen adds Lambak and the rest (remembered on this device).
+  var ALL_KEY = "parcelQuest_runAll";
+  function runAll() { try { return localStorage.getItem(ALL_KEY) === "1"; } catch (e) { return false; } }
+  function setRunAll(on) { try { if (on) localStorage.setItem(ALL_KEY, "1"); else localStorage.removeItem(ALL_KEY); } catch (e) {} }
+  function inRun(p) { return runAll() || branchOf(p) === "Sengkurong"; }
   function holdDays() { return R.settingsWith(window.getParcelMeta ? getParcelMeta().settings : {}).holdDays; }
 
   /** Parcels that are on their way and have a pickup code or an arrival date. */
   function waiting() {
-    return parcels.filter(function (p) { return (p.status === "Pending" || p.status === "Scheduled") && (p.pickupCode || p.arrived); });
+    return parcels.filter(function (p) { return (p.status === "Pending" || p.status === "Scheduled") && (p.pickupCode || p.arrived) && inRun(p); });
   }
   function deadlineOf(p) { return p.arrived ? M.addDays(p.arrived, holdDays()) : ""; }
   function groups() {
@@ -59,8 +64,10 @@
     var body = $("collectBody"); body.textContent = "";
     var g = groups(), total = 0, today = M.todayISO();
     ORDER.forEach(function (b) { total += g[b].length; });
+    var sw = el("label", { "class": "cl-branch" }, [el("input", { type: "checkbox", checked: runAll(), onchange: function () { setRunAll(this.checked); picked = {}; renderCollect(); } }), el("span", { "class": "imp-note", text: "Also show Lambak (L-) and other parcels" })]);
+    body.appendChild(sw);
     if (!total) {
-      body.appendChild(el("div", { "class": "empty-state" }, [el("div", { "class": "empty-state-icon", text: "🎉" }), el("div", { text: "Nothing waiting. Parcels that aren't delivered yet and have a pickup code or an arrival date show up here." })]));
+      body.appendChild(el("div", { "class": "empty-state" }, [el("div", { "class": "empty-state-icon", text: "🎉" }), el("div", { text: (runAll() ? "Nothing waiting." : "Nothing waiting at Sengkurong.") + " Parcels that aren't delivered yet and have a pickup code or an arrival date show up here." })]));
       updateFooter(); return;
     }
     ORDER.forEach(function (b) {
