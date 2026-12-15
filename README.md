@@ -103,3 +103,13 @@ Upload screenshots or a PDF of the NUJ **Pickup List** in the same dialog and ev
 - Once installed it opens full screen, works offline (the service worker keeps the app files; your parcels are in the browser's storage), and the icon offers long-press shortcuts: **Add parcel**, **Today**, **Pickup**.
 - When a new version is deployed, a "A new version is ready" bar offers a reload. The build number at the bottom of the page shows which version you are on.
 - `tests/sw.test.js` guards the offline file list (no duplicates, no missing files, everything the page loads is cached).
+
+## Customers & upkeep
+
+The **Customers & upkeep** page reads the Remark field of each parcel:
+
+- `for customer` → **Customer requests** (extra orders you place for someone else), kept apart from your own shopping.
+- `for personal use` (or `for me`) → **Upkeep** orders, such as skincare you buy for yourself.
+- `for <name>` → also upkeep, once you type that name into the "upkeep names" box on the Upkeep tab (for example a pet). The list is saved on this device only and is not committed.
+
+Items ordered more than once, or with a "reorder after" period, show a repeat gap and a next due date, and **Order again** pre-fills the Add form.

@@ -28,6 +28,7 @@
 <div class="nav-item" data-section="parcels" onclick="showSection('parcels')"><span>📦</span> Parcels <span class="badge" id="navParcelCount">0</span></div>
 <div class="nav-item" data-section="pickup" onclick="showSection('pickup')"><span>🔑</span> Pickup Codes <span class="badge warn" id="navPickupCount">0</span></div>
 <div class="nav-item" onclick="openImport()"><span>📥</span> Import</div>
+<div class="nav-item" data-section="requests" onclick="showSection('requests')"><span>🧴</span> Customers &amp; upkeep</div>
 <div class="nav-item" data-section="prices" onclick="showSection('prices')"><span>💰</span> Price Tracker</div>
 <div class="nav-item" data-section="nuj" onclick="showSection('nuj')"><span>🚚</span> NUJ Estimator</div>
 <div class="nav-item" data-section="quests" onclick="showSection('quests')"><span>⚔️</span> Quests <span class="badge warn" id="navQuestCount" style="display:none">0</span></div>
@@ -246,6 +247,15 @@
 <div class="card-header"><div class="card-title">📊 NUJ Cost History</div><div class="card-subtitle">Actual costs from tracked parcels</div></div>
 <div id="nujHistoryContent"></div>
 </div>
+</div>
+
+<!-- ========== CUSTOMERS & UPKEEP ========== -->
+<div class="section" id="section-requests">
+<div class="page-header">
+<div><div class="page-title">🧴 Customers &amp; upkeep</div><div class="page-subtitle">Read from the Remark: “for customer”, “for personal use”, or a name you list (like a pet)</div></div>
+</div>
+<div class="imp-tabs" id="reqTabs"></div>
+<div id="reqPane"></div>
 </div>
 
 <!-- ========== SIDE QUESTS ========== -->
@@ -672,6 +682,7 @@
 <script src="js/model.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/parse.js"></script>
+<script src="js/requests.js"></script>
 <script src="js/reminders.js"></script>
 <script src="js/quests.js"></script>
 <script src="js/seed.js"></script>
@@ -679,6 +690,7 @@
 <script src="js/importer.js"></script>
 <script src="js/today.js"></script>
 <script src="js/collect.js"></script>
+<script src="js/requestsview.js"></script>
 <script src="js/etaqueue.js"></script>
 <script src="js/restore.js"></script>
 <script src="js/sync.js"></script>
