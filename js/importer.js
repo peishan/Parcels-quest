@@ -283,6 +283,7 @@
     setVal("apOrdered", d.ordered); setVal("apExpected", d.expected); setVal("apExpectedEnd", d.expectedEnd); setVal("apDelivered", d.delivered);
     var chip = document.querySelector('.cat-chip[data-cat="' + (SHORT_TO_CHIP[d.category] || "OTHERS") + '"]'); if (chip && window.selectCat) selectCat(chip);
   }
+  window.fillAddForm = fillForm;     // also used by "Order again" on the Customers & upkeep page
   var shotName = "";        // the screenshot used to fill the form, until that parcel is saved
   var origSubmit = window.submitAddParcel;
   window.submitAddParcel = function () {

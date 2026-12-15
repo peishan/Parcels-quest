@@ -794,3 +794,8 @@ body.game-open { overflow:hidden; }
 .pwa-update { position:fixed; left:12px; right:12px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:1200; display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:12px; background:var(--accent); color:#fff; box-shadow:0 6px 24px rgba(0,0,0,.4); }
 .pwa-update span { flex:1; font-weight:600; font-size:0.9rem; }
 .pwa-update .btn { padding:6px 12px; }
+.rq-card { margin-bottom:14px; }
+.rq-row { display:flex; align-items:center; gap:8px; padding:10px 0; border-top:1px solid var(--border); }
+.rq-main { flex:1; min-width:0; }
+.rq-item { font-weight:700; overflow-wrap:anywhere; }
+.rq-stats { margin:4px 0 12px; }
