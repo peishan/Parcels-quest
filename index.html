@@ -232,7 +232,7 @@
 <div class="card-header"><div class="card-title">📋 Parcel Details</div><div class="card-subtitle">Enter info to get an estimate</div></div>
 <div class="estimator-form">
 <div class="form-group"><label>Platform</label><select id="estPlatform" onchange="calculateEstimate()"><option value="Shopee">Shopee</option><option value="Lazada">Lazada</option><option value="TikTok">TikTok</option><option value="Shopee Direct">Shopee Direct</option><option value="Temu">Temu</option></select></div>
-<div class="form-group"><label>Quantity (items)</label><input type="number" id="estQty" value="5" min="1" oninput="calculateEstimate()"></div>
+<div class="form-group"><label>Quantity (items)</label><input type="number" id="estQty" value="5" min="1" max="500" oninput="calculateEstimate()"></div>
 <div class="form-group"><label>Category</label><select id="estCategory" onchange="calculateEstimate()"><option value="Beauty Care">Beauty Care</option><option value="Health Care">Health Care</option><option value="Fashion Acc">Fashion Acc</option><option value="Elec. Appl.">Elec. Appl.</option><option value="Garment">Garment</option><option value="Others">Others</option></select></div>
 <div class="form-group"><label>Price (RM)</label><input type="number" id="estPrice" value="100" min="0" oninput="calculateEstimate()"></div>
 </div>

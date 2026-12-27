@@ -939,7 +939,7 @@ function getPriceRange(group) {
 // ===================== NUJ ESTIMATOR =====================
 function calculateEstimate() {
   var platform = document.getElementById("estPlatform").value;
-  var qty = parseInt(document.getElementById("estQty").value) || 1;
+  var qty = Math.min(500, Math.max(1, parseInt(document.getElementById("estQty").value) || 1));
   var category = document.getElementById("estCategory").value;
   var price = parseFloat(document.getElementById("estPrice").value) || 0;
 

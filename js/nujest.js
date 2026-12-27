@@ -7,13 +7,14 @@
 
   /** The general NUJ fee for `qty` items (the original estimator curve). */
   function baseFee(qty) {
-    qty = Math.max(1, Math.round(qty) || 1);
+    qty = Math.min(MAX_QTY, Math.max(1, Math.round(qty) || 1));
     if (qty <= 5) return 3 + (qty - 1) * 0.5;
     if (qty <= 10) return 5 + (qty - 5) * 0.8;
     if (qty <= 20) return 9 + (qty - 10) * 0.7;
     if (qty <= 50) return 16 + (qty - 20) * 0.5;
     return 31 + (qty - 50) * 0.3;
   }
+  var MAX_QTY = 500;   // a typo like 99999 should not give a silly fee
   var UNITS = "pcs?|pieces?|units?|sets?|boxes?|box|packs?|pks?|pax|sachets?|bottles?|btls?|tubes?|jars?|bags?|bungkus|biji|botol|kotak";
   function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9\/ ]+/g, " ").replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ").trim(); }
   function squash(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
@@ -44,7 +45,7 @@
       alts.forEach(function (a) { ((aliases && aliases[a]) || []).forEach(function (b) { if (group.indexOf(b) < 0) group.push(b); }); });
       terms.push(group);
     });
-    return { qty: Math.max(1, qty || 1), terms: terms, name: s };
+    return { qty: Math.min(MAX_QTY, Math.max(1, qty || 1)), terms: terms, name: s };
   }
 
   function matches(terms, item) {
@@ -73,6 +74,6 @@
     return { rows: rows, qty: qty, total: r2(rows.reduce(function (s, r) { return s + r.fee; }, 0)), oneParcel: rows.length ? r2(baseFee(qty)) : 0 };
   }
 
-  var api = { baseFee: baseFee, parseAliases: parseAliases, parseLine: parseLine, matches: matches, estimateLine: estimateLine, estimateAll: estimateAll };
+  var api = { MAX_QTY: MAX_QTY, baseFee: baseFee, parseAliases: parseAliases, parseLine: parseLine, matches: matches, estimateLine: estimateLine, estimateAll: estimateAll };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.NujEstimate = api;
 })(typeof window !== "undefined" ? window : this);
