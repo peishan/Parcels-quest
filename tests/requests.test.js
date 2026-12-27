@@ -9,6 +9,9 @@ t("the remark decides: customer request vs upkeep (personal use, or a name you l
   assert.strictEqual(k("for Soel"), "", "a name only counts once it is in your list");
   ["for later", "for gift", "Shopee", "", "for alex", "format", "for melon", "for the kitchen"].forEach(r => assert.strictEqual(k(r, ["soel", "mel"]), "", JSON.stringify(r)));
   assert.strictEqual(k("for customer, for Soel", ["soel"]), "customer:Customer", "customer wins when both appear");
+  assert.strictEqual(k("customer request"), "customer:Customer"); assert.strictEqual(k("Customer"), "customer:Customer"); assert.strictEqual(k("Customer's order"), "customer:Customer");
+  assert.strictEqual(k("Soel litter", ["soel"]), "upkeep:Soel", "a remark that starts with a listed name"); assert.strictEqual(k("Soel"), "", "unlisted name still ignored");
+  assert.strictEqual(k("personal"), "upkeep:Personal"); assert.strictEqual(k("customer service number"), "", "not a request");
   assert.deepStrictEqual(R.classify(null), { kind: "", label: "" });
   assert.deepStrictEqual(R.parseNames(" Soel, soel ;Mimi\n,"), ["soel", "mimi"]);
 });
