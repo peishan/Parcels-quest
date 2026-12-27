@@ -64,7 +64,7 @@
     pane.textContent = "";
     if (tab === "upkeep") {
       var inp = el("input", { type: "text", "class": "imp-input", value: lsGet(NAMES_KEY), placeholder: "e.g. a pet's name, comma separated", autocomplete: "off" });
-      inp.addEventListener("change", function () { lsSet(NAMES_KEY, inp.value.trim()); render(); });
+      inp.addEventListener("change", function () { lsSet(NAMES_KEY, inp.value.trim()); if (window.shareLists) shareLists(); render(); });
       pane.appendChild(el("div", { "class": "card rq-card" }, [
         el("div", { "class": "imp-hint", text: "Orders with “for personal use” in the Remark count as upkeep. Add names here (a pet, a family member) to include remarks like “for Soel”. Saved on this device." }),
         inp]));
@@ -87,6 +87,7 @@
      section("🧾 Ordered once", v.oneOff.map(groupRow), "Tap Order again if it is worth repeating.")].forEach(function (s) { if (s) pane.appendChild(s); });
   }
   window.renderRequests = render;
+  window.refreshSharedLists = function () { try { if ($("section-requests") && $("section-requests").classList.contains("active")) render(); } catch (e) {} };
 
   // "Start from a previous order" on the Add form: pick an earlier item and the form fills in (tracking number left blank).
   function useTemplate(t) {

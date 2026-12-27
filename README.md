@@ -121,3 +121,7 @@ On the NUJ Estimator page, type what you ordered, one item per line (`5 packs ko
 ## Starting from a previous order
 
 When you add a parcel, the **Start from a previous order** box at the top of the form lists your earlier items (newest first, one per item). Type to search, tap one, and the item, price, quantity, platform, who it is for and the Remark are filled in. Add the new tracking number and save.
+
+## Lists that follow you between devices
+
+The upkeep names (a pet, a family member) and the NUJ estimator's short names (`g2g = glad2glow`) are saved in your synced data. When another device's lists arrive they are added to this device's lists, so nothing is lost. Editing a box on a device replaces what that device had, so a removed name stays removed there, though a device that still lists it can bring it back on the next sync.

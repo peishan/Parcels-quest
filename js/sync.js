@@ -16,7 +16,8 @@
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
   var PP = window.ParcelParse;
   function logKey(l) { try { return PP.pickupLogKey(l); } catch (e) { return ""; } }
-  function localHash() { return hash(M.canonList(parcels, getTombstones()) + "|" + logKey(window.getPickupLog && getPickupLog())); }
+  function listsKey(l) { try { return window.sharedListsKey(l); } catch (e) { return ""; } }
+  function localHash() { return hash(M.canonList(parcels, getTombstones()) + "|" + logKey(window.getPickupLog && getPickupLog()) + "|" + listsKey(getParcelMeta().lists)); }
   var fp = {};   // parcel key -> content fingerprint, to notice which parcels were edited (and stamp them)
 
   function headers(token) {
@@ -102,7 +103,7 @@
       // compare content only (not order, local ids or edit stamps), so devices don't keep re-uploading the same data
       var remoteClean = remote && Array.isArray(remote.parcels) ? JSON.parse(JSON.stringify(remote.parcels)) : null;
       if (remoteClean) M.sanitizeParcels(remoteClean);
-      var remoteHash = remoteClean ? hash(M.canonList(remoteClean, (remote.meta && remote.meta.deleted) || {}) + "|" + logKey(remote.meta && remote.meta.pickups)) : "";
+      var remoteHash = remoteClean ? hash(M.canonList(remoteClean, (remote.meta && remote.meta.deleted) || {}) + "|" + logKey(remote.meta && remote.meta.pickups) + "|" + listsKey(remote.meta && remote.meta.lists)) : "";
       var mine = localHash();
       var needPush = !remoteClean || remoteHash !== mine;
       var done = function () {
