@@ -25,11 +25,12 @@
     var r = String((p && p.remark) || ""), none = { kind: "", label: "" };
     if (!r) return none;
     if (/(?:^|[^a-z])for\s+(?:a\s+|the\s+|my\s+)?(?:customers?|clients?|buyers?|cust)(?![a-z])/i.test(r)) return { kind: "customer", label: "Customer" };
+    if (/(?:^|[^a-z])(?:customers?|clients?)(?:'s)?\s+(?:request|order|item|parcel)/i.test(r) || /^\s*(?:customers?|clients?)\s*[.!]?\s*$/i.test(r)) return { kind: "customer", label: "Customer" };
     var list = parseNames(names);
     for (var i = 0; i < list.length; i++) {
-      if (new RegExp("(?:^|[^a-z])for\\s+(?:my\\s+)?" + esc(list[i]) + "(?![a-z])", "i").test(r)) return { kind: "upkeep", label: cap(list[i]) };
+      if (new RegExp("(?:^|[^a-z])for\\s+(?:my\\s+)?" + esc(list[i]) + "(?![a-z])", "i").test(r) || new RegExp("^\\s*" + esc(list[i]) + "(?![a-z])", "i").test(r)) return { kind: "upkeep", label: cap(list[i]) };   // "for Soel", or a remark that starts with the name
     }
-    if (/(?:^|[^a-z])for\s+(?:my\s*self|myself|me|self|personal)(?![a-z])/i.test(r) || /(?:^|[^a-z])personal\s+use(?![a-z])/i.test(r)) return { kind: "upkeep", label: "Personal" };
+    if (/(?:^|[^a-z])for\s+(?:my\s*self|myself|me|self|personal)(?![a-z])/i.test(r) || /(?:^|[^a-z])personal\s+use(?![a-z])/i.test(r) || /^\s*personal\s*[.!]?\s*$/i.test(r)) return { kind: "upkeep", label: "Personal" };
     return none;
   }
 
