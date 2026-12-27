@@ -113,3 +113,7 @@ The **Customers & upkeep** page reads the Remark field of each parcel:
 - `for <name>` → also upkeep, once you type that name into the "upkeep names" box on the Upkeep tab (for example a pet). The list is saved on this device only and is not committed.
 
 Items ordered more than once, or with a "reorder after" period, show a repeat gap and a next due date, and **Order again** pre-fills the Add form.
+
+## NUJ estimate by item
+
+On the NUJ Estimator page, type what you ordered, one item per line (`5 packs kopi chelims`, `10pcs glad2glow/ g2g grip primer`). The quantity and keywords are read from each line. Past parcels with an NUJ fee whose item contains those keywords show how heavy the item is, and the fee is scaled to your quantity. Use `/` for alternative names, or add short names such as `g2g = glad2glow`. With no match you get the general quantity-based fee. Lines are remembered on this device.
