@@ -5,7 +5,7 @@
   var M = window.ParcelModel, R = window.ParcelReminders;
   var META_KEY = "parcelQuest_meta";
   var DONE_XP = 5, REVIEW_XP = 10;
-  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, pickups: {}, q: null, notify: false, notifiedOn: "" };
+  var meta = { settings: {}, dismissed: {}, activityWeeks: [], reviewedWeeks: [], saleCaps: {}, deleted: {}, pickups: {}, lists: { names: [], aliases: [] }, q: null, notify: false, notifiedOn: "" };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, props, kids) {
@@ -36,10 +36,35 @@
   window.persistMeta = saveMeta;
   function union(a, b) { var s = {}; (a || []).concat(b || []).forEach(function (x) { s[x] = 1; }); return Object.keys(s).sort(); }
 
+  // Small per-person lists that follow you between devices (union only, so nothing is ever lost):
+  //   names = pets/people you order upkeep items for; aliases = short names for the NUJ item estimate ("g2g = glad2glow").
+  var LIST_KEYS = { names: "parcelQuest_upkeepNames", aliases: "parcelQuest_nujAliases" }, LIST_SEP = { names: ", ", aliases: "; " }, LIST_SPLIT = { names: /[,;\n]+/, aliases: /[;\n]+/ };
+  function cleanList(v) { return (Array.isArray(v) ? v : []).map(function (x) { return String(x).trim(); }).filter(Boolean).slice(0, 200); }
+  function mergeLists(l) {
+    meta.lists = meta.lists || { names: [], aliases: [] };
+    Object.keys(LIST_KEYS).forEach(function (k) {
+      var seen = {}, out = [];
+      cleanList(meta.lists[k]).concat(cleanList(l && l[k])).forEach(function (x) { var key = x.toLowerCase(); if (!seen[key]) { seen[key] = 1; out.push(x); } });
+      meta.lists[k] = out;
+    });
+  }
+  function readLs(k) { try { return localStorage.getItem(LIST_KEYS[k]) || ""; } catch (e) { return ""; } }
+  function mirrorLists() {   // write the merged lists back into the boxes' storage, then let the page refresh them
+    Object.keys(LIST_KEYS).forEach(function (k) { try { var v = (meta.lists[k] || []).join(LIST_SEP[k]); if (v) localStorage.setItem(LIST_KEYS[k], v); else localStorage.removeItem(LIST_KEYS[k]); } catch (e) {} });
+    if (window.refreshSharedLists) window.refreshSharedLists();
+  }
+  /** Call after the boxes change: this device's entries join the shared lists (and so get synced). */
+  window.shareLists = function () {
+    var mine = {}; Object.keys(LIST_KEYS).forEach(function (k) { mine[k] = readLs(k).split(LIST_SPLIT[k]); });
+    meta.lists = { names: [], aliases: [] }; mergeLists(mine);   // an edit on this device replaces the saved lists (so a removal sticks here)
+    saveMeta(); mirrorLists();
+  };
+  window.sharedListsKey = function (l) { try { return JSON.stringify([cleanList(l && l.names).map(function (x) { return x.toLowerCase(); }).sort(), cleanList(l && l.aliases).map(function (x) { return x.toLowerCase(); }).sort()]); } catch (e) { return ""; } };
+
   // Shared with Gist sync / JSON export (see app.js). Never includes API keys.
   window.getParcelMeta = function () {
     var q = window.questState();
-    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted, pickups: meta.pickups,
+    return { settings: meta.settings, activityWeeks: meta.activityWeeks, reviewedWeeks: meta.reviewedWeeks, saleCaps: meta.saleCaps, dismissed: meta.dismissed, deleted: meta.deleted, pickups: meta.pickups, lists: meta.lists,
              quests: { claimed: q.claimed, opened: q.opened, arcade: { played: q.arcade.played, best: q.arcade.best } } };
   };
   window.setParcelMeta = function (m, mergeOnly) {
@@ -49,6 +74,7 @@
     meta.dismissed = Object.assign({}, m.dismissed || {}, meta.dismissed);
     meta.deleted = M.mergeTombstones(meta.deleted, m.deleted);
     if (m.pickups && typeof m.pickups === "object" && window.ParcelParse) window.ParcelParse.mergePickupLog(meta.pickups, window.ParcelParse.cleanPickupList(Object.keys(m.pickups).map(function (k) { return Object.assign({ code: k }, m.pickups[k]); })));
+    if (m.lists && typeof m.lists === "object") { mergeLists(m.lists); mirrorLists(); }
     if (m.quests && window.ParcelQuests) { var seen = window.questState().seen; meta.q = window.ParcelQuests.mergeState(window.questState(), m.quests); if (seen) meta.q.seen = seen; }
     if (!mergeOnly) {
       meta.settings = Object.assign({}, meta.settings, m.settings || {});

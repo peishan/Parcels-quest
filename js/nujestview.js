@@ -16,7 +16,7 @@
   }
   window.renderItemEstimate = function () {
     var out = $("itemEstOut"), box = $("itemEstText"), ali = $("itemEstAlias"); if (!out || !box) return;
-    set(TXT, box.value); set(ALI, ali.value);
+    set(TXT, box.value); var before = get(ALI); set(ALI, ali.value); if (before !== ali.value && window.shareLists) shareLists();
     var r = E.estimateAll(box.value, (typeof parcels !== "undefined" ? parcels : []), ali.value);
     out.textContent = "";
     if (!r.rows.length) { var e = document.createElement("div"); e.className = "imp-note"; e.textContent = "One item per line, for example: 5 packs kopi chelims"; out.appendChild(e); return; }
@@ -35,6 +35,8 @@
     box.value = get(TXT); ali.value = get(ALI);
     box.addEventListener("input", renderItemEstimate); ali.addEventListener("input", renderItemEstimate); renderItemEstimate();
   });
+  var prevRefresh = window.refreshSharedLists;
+  window.refreshSharedLists = function () { if (prevRefresh) prevRefresh(); var a = $("itemEstAlias"); if (a && a !== document.activeElement && get(ALI) !== a.value) { a.value = get(ALI); renderItemEstimate(); } };
   var orig = window.calculateEstimate;
   window.calculateEstimate = function () { var r = orig && orig.apply(this, arguments); try { renderItemEstimate(); } catch (e) {} return r; };
 })();
