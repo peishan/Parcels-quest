@@ -30,4 +30,8 @@ t("a bare number after the name is the quantity; a line with no name is flagged"
   assert.strictEqual(E.parseLine("g2g primer 30ml").qty, 1);
   assert.strictEqual(E.estimateLine("10 pcs", []).source, "nokeyword");
 });
+t("an absurd quantity is capped", () => {
+  assert.strictEqual(E.parseLine("99999 kopi").qty, E.MAX_QTY); assert.strictEqual(E.baseFee(99999), E.baseFee(E.MAX_QTY)); assert(E.estimateLine("99999 kopi", []).fee < 200);
+  assert.strictEqual(E.parseLine("0 kopi").qty, 1);
+});
 console.log(n + " tests passed");
