@@ -88,6 +88,36 @@
   }
   window.renderRequests = render;
 
+  // "Start from a previous order" on the Add form: pick an earlier item and the form fills in (tracking number left blank).
+  function useTemplate(t) {
+    fillAddForm({ tracking: "", platform: t.platform, item: t.item, qty: t.qty, price: t.price, status: "Pending", "for": t["for"], boughtBy: t.boughtBy, ordered: M.todayISO(), category: t.category });
+    if ($("apRemark")) $("apRemark").value = t.remark || "";
+    if ($("apReorder") && t.reorderDays) $("apReorder").value = t.reorderDays;
+    if ($("tplQ")) { $("tplQ").value = ""; showTemplates(); }
+    if ($("apTracking")) $("apTracking").focus();
+  }
+  function showTemplates() {
+    var box = $("tplList"), q = $("tplQ"); if (!box || !q) return;
+    box.textContent = "";
+    var list = R.templates(typeof parcels !== "undefined" ? parcels : [], q.value, 6);
+    if (!list.length) { box.appendChild(el("div", { "class": "imp-note", text: q.value ? "No earlier order matches." : "No earlier orders yet." })); return; }
+    list.forEach(function (t) {
+      box.appendChild(el("button", { type: "button", "class": "tpl-chip", title: t.n + " earlier order" + (t.n === 1 ? "" : "s") + ", last " + fmt(t.last), onclick: function () { useTemplate(t); } },
+        [el("span", { "class": "tpl-item", text: t.item }), el("span", { "class": "tpl-meta", text: t.platform + " · RM" + (Math.round(t.price * 100) / 100) + (t.qty > 1 ? " · ×" + t.qty : "") })]));
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var anchor = $("apTracking"); if (!anchor || !anchor.parentNode) return;
+    var q = el("input", { type: "text", id: "tplQ", "class": "imp-input", placeholder: "Type to search, e.g. serum", autocomplete: "off" });
+    q.addEventListener("input", showTemplates);
+    var g = el("div", { "class": "form-group", id: "tplGroup" }, [el("label", { text: "Start from a previous order (optional)" }), q, el("div", { id: "tplList", "class": "tpl-list" })]);
+    anchor.parentNode.parentNode.insertBefore(g, anchor.parentNode);
+    var origAdd = window.addParcel;
+    window.addParcel = function () { var r = origAdd.apply(this, arguments); g.style.display = ""; q.value = ""; showTemplates(); return r; };
+    var origEdit = window.editCurrent;
+    if (origEdit) window.editCurrent = function () { var r = origEdit.apply(this, arguments); g.style.display = "none"; return r; };
+  });
+
   var origShow = window.showSection;
   window.showSection = function (name) { var r = origShow && origShow.apply(this, arguments); if (name === "requests") { try { render(); } catch (e) { console.error(e); } } return r; };
   var origAll = window.renderAll;

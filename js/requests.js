@@ -87,6 +87,24 @@
     return { customer: view(c, today), upkeep: view(u, today) };
   }
 
-  var api = { classify: classify, parseNames: parseNames, itemKey: itemKey, build: build };
+  /** Previous orders as templates for the Add form: distinct items (by itemKey), newest first, most-ordered first on ties; `query` filters by words. */
+  function templates(parcels, query, limit) {
+    var words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean), by = {}, out = [];
+    (parcels || []).forEach(function (p) {
+      if (!p || !p.item || p.item === "New Item") return;
+      var k = itemKey(p.item) || p.item.toLowerCase(), e = by[k];
+      if (!e) by[k] = e = { key: k, n: 0, last: "", sample: p };
+      e.n++; var d = p.ordered || p.arrived || p.delivered || "", later = d > e.last || (d === e.last && p.id > e.sample.id);
+      if (later) { e.last = d; e.sample = p; }
+    });
+    Object.keys(by).forEach(function (k) {
+      var e = by[k], hay = (e.sample.item + " " + (e.sample.remark || "")).toLowerCase();
+      if (words.every(function (w) { return hay.indexOf(w) >= 0; })) out.push(e);
+    });
+    out.sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : b.n - a.n; });
+    return out.slice(0, limit || 6).map(function (e) { var p = e.sample; return { item: p.item, price: p.price, qty: p.qty, platform: p.platform, category: p.category, remark: p.remark || "", "for": p["for"], boughtBy: p.boughtBy, reorderDays: p.reorderDays || "", n: e.n, last: e.last }; });
+  }
+
+  var api = { templates: templates, classify: classify, parseNames: parseNames, itemKey: itemKey, build: build };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.ParcelRequests = api;
 })(typeof window !== "undefined" ? window : this);

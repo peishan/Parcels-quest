@@ -34,6 +34,7 @@
     var s = norm(line), qty = 1, m;
     if ((m = s.match(new RegExp("^(\\d+)\\s*(?:x\\s*)?(?:(?:" + UNITS + ")\\b\\s*)?")))) { qty = parseInt(m[1], 10); s = s.slice(m[0].length); }
     else if ((m = s.match(new RegExp("(?:\\bx\\s*(\\d+)|\\b(\\d+)\\s*(?:" + UNITS + ")|\\b(\\d+)\\s*x)\\s*$")))) { qty = parseInt(m[1] || m[2] || m[3], 10); s = s.slice(0, m.index); }
+    else if ((m = s.match(/^(.*[a-z].*?)\s+(\d{1,3})$/))) { qty = parseInt(m[2], 10); s = m[1]; }   // "kopi chelims 5"
     s = s.replace(/\b(?:of|and|dan|yang)\b/g, " ").replace(/\s+/g, " ").trim();
     var terms = [];
     s.split(" ").forEach(function (tok) {
@@ -57,6 +58,7 @@
   function estimateLine(line, parcels, aliases) {
     var q = parseLine(line, aliases), past = (parcels || []).filter(function (p) { return p && p.nujCost > 0 && matches(q.terms, p.item); });
     var base = baseFee(q.qty);
+    if (!q.terms.length) return { qty: q.qty, name: q.name, fee: r2(base), base: r2(base), matched: 0, source: "nokeyword", low: r2(base), high: r2(base) };
     if (!past.length) return { qty: q.qty, name: q.name, fee: r2(base), base: r2(base), matched: 0, source: "general", low: r2(base), high: r2(base) };
     var ratios = past.map(function (p) { return p.nujCost / baseFee(p.qty || 1); }), ratio = Math.min(3, Math.max(0.3, median(ratios)));
     return { qty: q.qty, name: q.name, fee: r2(base * ratio), base: r2(base), ratio: r2(ratio), matched: past.length, source: "history",

@@ -47,4 +47,9 @@ t("empty and messy input does not break", () => {
   assert.strictEqual(R.build([{ id: 1, remark: "for customer" }], "2026-11-25").customer.oneOff.length, 1);
   assert.strictEqual(R.build(undefined).upkeep.requests.length, 0);
 });
+t("previous orders become templates: distinct, newest first, searchable", () => {
+  const ps = [{ id: 1, item: "Face serum 30ml", ordered: "2026-01-01", price: 20 }, { id: 2, item: "Face serum 30ml", ordered: "2026-03-01", price: 22, remark: "for personal use" }, { id: 3, item: "Cat litter 5kg", ordered: "2026-02-01", price: 15 }, { id: 4, item: "New Item" }];
+  const all = R.templates(ps, "", 6); assert.deepStrictEqual(all.map(x => x.item), ["Face serum 30ml", "Cat litter 5kg"]); assert.strictEqual(all[0].price, 22); assert.strictEqual(all[0].n, 2); assert.strictEqual(all[0].remark, "for personal use");
+  assert.deepStrictEqual(R.templates(ps, "litter").map(x => x.item), ["Cat litter 5kg"]); assert.deepStrictEqual(R.templates([], "x"), []);
+});
 console.log("\n" + n + " tests passed");

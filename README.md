@@ -117,3 +117,7 @@ Items ordered more than once, or with a "reorder after" period, show a repeat ga
 ## NUJ estimate by item
 
 On the NUJ Estimator page, type what you ordered, one item per line (`5 packs kopi chelims`, `10pcs glad2glow/ g2g grip primer`). The quantity and keywords are read from each line. Past parcels with an NUJ fee whose item contains those keywords show how heavy the item is, and the fee is scaled to your quantity. Use `/` for alternative names, or add short names such as `g2g = glad2glow`. With no match you get the general quantity-based fee. Lines are remembered on this device.
+
+## Starting from a previous order
+
+When you add a parcel, the **Start from a previous order** box at the top of the form lists your earlier items (newest first, one per item). Type to search, tap one, and the item, price, quantity, platform, who it is for and the Remark are filled in. Add the new tracking number and save.
