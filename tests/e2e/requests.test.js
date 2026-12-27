@@ -24,3 +24,14 @@ run("customers & upkeep: tabs, repeat due dates, names list, order again", async
   assert.strictEqual(await page.$eval("#apRemark", e => e.value), "for personal use");
   assert.deepStrictEqual(errors, [], JSON.stringify(errors));
 });
+run("add form: start from a previous order", async ({ url, browser }) => {
+  const data = [P(1, { item: "Face serum 30ml", remark: "for personal use", ordered: todayISO(-30), price: 22, platform: "Lazada" }), P(2, { item: "Cat litter 5kg", ordered: todayISO(-5), price: 15 })];
+  const { page, errors } = await open(browser, url, { data });
+  await page.evaluate(() => addParcel());
+  assert.strictEqual(await page.locator("#tplList .tpl-chip").count(), 2);
+  await page.fill("#tplQ", "serum"); assert.strictEqual(await page.locator("#tplList .tpl-chip").count(), 1);
+  await page.click("#tplList .tpl-chip");
+  assert.strictEqual(await page.$eval("#apItem", e => e.value), "Face serum 30ml"); assert.strictEqual(await page.$eval("#apPrice", e => e.value), "22");
+  assert.strictEqual(await page.$eval("#apRemark", e => e.value), "for personal use"); assert.strictEqual(await page.$eval("#apTracking", e => e.value), "");
+  assert.deepStrictEqual(errors, [], JSON.stringify(errors));
+});

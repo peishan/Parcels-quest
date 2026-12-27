@@ -21,7 +21,7 @@
     out.textContent = "";
     if (!r.rows.length) { var e = document.createElement("div"); e.className = "imp-note"; e.textContent = "One item per line, for example: 5 packs kopi chelims"; out.appendChild(e); return; }
     r.rows.forEach(function (x) {
-      out.appendChild(row(x.qty + " × " + x.name, money(x.fee), x.source === "history"
+      out.appendChild(row(x.qty + " × " + x.name, money(x.fee), x.source === "nokeyword" ? "No item name found, so this is the general fee. Add the item's name." : x.source === "history"
         ? "From " + x.matched + " past parcel" + (x.matched === 1 ? "" : "s") + " with these keywords" + (x.low !== x.high ? " (range " + money(x.low) + " to " + money(x.high) + ")" : "")
         : "No past parcel matches, so this is the general fee for " + x.qty + " item" + (x.qty === 1 ? "" : "s")));
     });

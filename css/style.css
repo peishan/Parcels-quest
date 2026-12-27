@@ -799,3 +799,7 @@ body.game-open { overflow:hidden; }
 .rq-main { flex:1; min-width:0; }
 .rq-item { font-weight:700; overflow-wrap:anywhere; }
 .rq-stats { margin:4px 0 12px; }
+.tpl-list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.tpl-chip { display:flex; justify-content:space-between; gap:10px; text-align:left; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); font:inherit; font-size:0.82rem; cursor:pointer; }
+.tpl-item { font-weight:600; overflow-wrap:anywhere; }
+.tpl-meta { color:var(--text-secondary); white-space:nowrap; }

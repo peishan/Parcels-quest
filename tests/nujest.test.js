@@ -25,4 +25,9 @@ t("several lines add up", () => {
   assert.strictEqual(r.qty, 15); assert.strictEqual(r.total, 5 + 9); assert.strictEqual(r.oneParcel, E.baseFee(15));
   assert.deepStrictEqual(E.estimateAll("", [], ""), { rows: [], qty: 0, total: 0, oneParcel: 0 });
 });
+t("a bare number after the name is the quantity; a line with no name is flagged", () => {
+  const q = E.parseLine("kopi chelims 5"); assert.strictEqual(q.qty, 5); assert.deepStrictEqual(q.terms, [["kopi"], ["chelims"]]);
+  assert.strictEqual(E.parseLine("g2g primer 30ml").qty, 1);
+  assert.strictEqual(E.estimateLine("10 pcs", []).source, "nokeyword");
+});
 console.log(n + " tests passed");
