@@ -244,6 +244,14 @@
 </div>
 
 <div class="card">
+<div class="card-header"><div class="card-title">🔎 Estimate by item</div><div class="card-subtitle">Type what you ordered, one item per line</div></div>
+<textarea id="itemEstText" class="imp-text" rows="4" placeholder="5 packs kopi chelims&#10;10pcs glad2glow/ g2g grip primer"></textarea>
+<div class="imp-hint">Past parcels with the same keywords show how heavy that item is for NUJ, and the fee is scaled to your quantity. Use “/” for alternative names. Nothing matches yet? You get the general fee.</div>
+<input type="text" id="itemEstAlias" class="imp-input" placeholder="Short names, e.g. g2g = glad2glow; kc = kopi chelims" autocomplete="off">
+<div class="estimate-result" id="itemEstOut"></div>
+</div>
+
+<div class="card">
 <div class="card-header"><div class="card-title">📊 NUJ Cost History</div><div class="card-subtitle">Actual costs from tracked parcels</div></div>
 <div id="nujHistoryContent"></div>
 </div>
@@ -683,6 +691,7 @@
 <script src="js/backup.js"></script>
 <script src="js/parse.js"></script>
 <script src="js/requests.js"></script>
+<script src="js/nujest.js"></script>
 <script src="js/reminders.js"></script>
 <script src="js/quests.js"></script>
 <script src="js/seed.js"></script>
@@ -691,6 +700,7 @@
 <script src="js/today.js"></script>
 <script src="js/collect.js"></script>
 <script src="js/requestsview.js"></script>
+<script src="js/nujestview.js"></script>
 <script src="js/etaqueue.js"></script>
 <script src="js/restore.js"></script>
 <script src="js/sync.js"></script>
