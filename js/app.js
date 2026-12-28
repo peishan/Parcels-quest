@@ -471,7 +471,7 @@ function renderParcels() {
     var statusClass = STATUS_COLORS[p.status] || "status-pending";
     var platformColor = PLATFORM_COLORS[p.platform] || "#888";
     var itemEsc = esc(p.item);
-    return '<tr onclick="openModal(' + p.id + ')" style="--pc:' + platformColor + '"><td class="col-id" style="color:var(--text-muted);font-weight:700;">' + p.id + '</td><td class="col-platform"><span class="platform-tag" style="color:' + platformColor + '">' + esc(p.platform) + '</span></td><td class="col-tracking"><span class="tracking-num">' + esc(p.tracking) + '</span></td><td class="col-item"><div class="item-desc" title="' + itemEsc + '">' + itemEsc + '</div></td><td class="col-qty">' + p.qty + '</td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span></td><td class="col-for">' + esc(p.for) + '</td><td class="col-actions"><button class="btn" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();cycleStatusId(' + p.id + ')">🔄</button><button class="btn btn-danger" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();deleteId(' + p.id + ')">🗑️</button></td></tr>';
+    return '<tr onclick="openModal(' + p.id + ')" style="--pc:' + platformColor + '"><td class="col-id" style="color:var(--text-muted);font-weight:700;">' + p.id + '</td><td class="col-platform"><span class="platform-tag" style="color:' + platformColor + '">' + esc(p.platform) + '</span></td><td class="col-tracking"><span class="tracking-num">' + esc(p.tracking) + '</span></td><td class="col-item">' + (window.ParcelImages ? ParcelImages.html(p.item) : "") + '<div class="item-desc" title="' + itemEsc + '">' + itemEsc + '</div></td><td class="col-qty">' + p.qty + '</td><td class="col-price">' + p.price.toFixed(2) + '</td><td class="col-status"><span class="status-badge ' + statusClass + '">' + esc(p.status) + '</span></td><td class="col-for">' + esc(p.for) + '</td><td class="col-actions"><button class="btn" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();cycleStatusId(' + p.id + ')">🔄</button><button class="btn btn-danger" style="padding:4px 10px;font-size:0.7rem;" onclick="event.stopPropagation();deleteId(' + p.id + ')">🗑️</button></td></tr>';
   }).join("");
 }
 function updateSelect(id, items, defaultLabel) {
@@ -1230,7 +1230,7 @@ function submitAddParcel() {
 
 // ===================== SETTINGS =====================
 function exportJSON() {
-  var data = { parcels: parcels, priceHistory: priceHistory, player: player, meta: (window.getParcelMeta ? getParcelMeta() : undefined), exportedAt: new Date().toISOString() };
+  var data = { parcels: parcels, priceHistory: priceHistory, player: player, meta: (window.getParcelMeta ? getParcelMeta() : undefined), images: (window.ParcelImages ? ParcelImages.all() : undefined), exportedAt: new Date().toISOString() };
   var json = JSON.stringify(data, null, 2);
   navigator.clipboard.writeText(json).then(function() {
     showToast("📋 JSON copied to clipboard! Paste on another device.", "success");
@@ -1260,6 +1260,7 @@ function importJSON() {
         }
         if (data.priceHistory) priceHistory = data.priceHistory;
         if (data.player) player = data.player;
+        if (data.images && window.ParcelImages) ParcelImages.mergeIn(data.images);
         saveData();
         renderAll();
         showToast("📋 JSON imported! " + data.parcels.length + " parcels loaded.", "success");
