@@ -803,3 +803,13 @@ body.game-open { overflow:hidden; }
 .tpl-chip { display:flex; justify-content:space-between; gap:10px; text-align:left; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); color:var(--text); font:inherit; font-size:0.82rem; cursor:pointer; }
 .tpl-item { font-weight:600; overflow-wrap:anywhere; }
 .tpl-meta { color:var(--text-secondary); white-space:nowrap; }
+.thumb { width:36px; height:36px; border-radius:8px; object-fit:cover; flex:none; vertical-align:middle; margin-right:8px; background:var(--surface); border:1px solid var(--border); }
+.thumb-lg { width:72px; height:72px; margin:0; }
+.thumb-xl { width:112px; height:112px; margin:0; border-radius:12px; }
+.img-row { display:flex; align-items:center; gap:12px; }
+.img-btns { display:flex; gap:8px; flex-wrap:wrap; }
+.img-hero { display:flex; justify-content:center; margin-bottom:12px; }
+#parcelTable .col-item { }
+.rq-row .thumb, .tpl-chip .thumb { margin-right:0; }
+.tpl-item { flex:1; }
+.col-item .thumb { float:left; margin-bottom:2px; }

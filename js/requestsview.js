@@ -40,6 +40,7 @@
   }
   function groupRow(g) {
     return el("div", { "class": "rq-row" }, [
+      window.ParcelImages ? ParcelImages.element(g.item) : null,
       el("div", { "class": "rq-main" }, [
         el("div", { "class": "rq-item", text: g.item }),
         el("div", { "class": "imp-note", text: g.n + " order" + (g.n === 1 ? "" : "s") + " · last " + fmt(g.last) + (g.labels.length ? " · " + g.labels.join(", ") : "") + (g.open ? " · " + g.open + " on the way" : "") }),
@@ -104,7 +105,7 @@
     if (!list.length) { box.appendChild(el("div", { "class": "imp-note", text: q.value ? "No earlier order matches." : "No earlier orders yet." })); return; }
     list.forEach(function (t) {
       box.appendChild(el("button", { type: "button", "class": "tpl-chip", title: t.n + " earlier order" + (t.n === 1 ? "" : "s") + ", last " + fmt(t.last), onclick: function () { useTemplate(t); } },
-        [el("span", { "class": "tpl-item", text: t.item }), el("span", { "class": "tpl-meta", text: t.platform + " · RM" + (Math.round(t.price * 100) / 100) + (t.qty > 1 ? " · ×" + t.qty : "") })]));
+        [window.ParcelImages ? ParcelImages.element(t.item) : null, el("span", { "class": "tpl-item", text: t.item }), el("span", { "class": "tpl-meta", text: t.platform + " · RM" + (Math.round(t.price * 100) / 100) + (t.qty > 1 ? " · ×" + t.qty : "") })]));
     });
   }
   document.addEventListener("DOMContentLoaded", function () {

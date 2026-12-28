@@ -35,7 +35,7 @@
     try { data = JSON.parse(t); } catch (e) { throw new Error("That isn't valid JSON (" + e.message + "). Copy the whole file, from { to }."); }
     var list = Array.isArray(data) ? data : data && data.parcels;
     if (!Array.isArray(list)) throw new Error("No parcels found in that data");
-    return { parcels: list.filter(function (p) { return p && typeof p === "object"; }), meta: data && data.meta };
+    return { parcels: list.filter(function (p) { return p && typeof p === "object"; }), meta: data && data.meta, images: data && data.images };
   }
 
   // ---------------------------------------------------------------- applying (merge / replace)
@@ -49,22 +49,23 @@
         "• Everything you have now is kept as it is\n" +
         (plan.sharedTracking ? "• " + plan.sharedTracking + " added parcels share a tracking number with one you already have (kept separate — check Settings → Find Duplicates)\n" : "") +
         "\nA backup of your current data is saved first.";
-      if (!plan.added && !plan.updated) { showToast("Nothing new — everything in that backup is already here", "info"); return; }
+      if (!plan.added && !plan.updated) { try { if (data.images && window.ParcelImages && ParcelImages.mergeIn(data.images)) { renderAll(); showToast("🖼️ Added pictures from the backup", "success"); closeRestore(); return; } } catch (e) {} showToast("Nothing new — everything in that backup is already here", "info"); return; }
       if (!confirm(msg)) return;
       if (window.ParcelBackup) ParcelBackup.snapshotNow("Before merging " + label, "safety");
       var r = M.mergeParcels(parcels, remote, { exact: true });
       if (data.meta && window.setParcelMeta) setParcelMeta(data.meta, true);
-      finish("🛟 Merged: " + r.added + " added, " + r.updated + " updated — you now have " + parcels.length + " parcels");
+      finish("🛟 Merged: " + r.added + " added, " + r.updated + " updated — you now have " + parcels.length + " parcels", data);
     } else {
       var warn = remote.length < parcels.length ? "\n\n⚠️ That backup has FEWER parcels than you have now." : "";
       if (!confirm("REPLACE your " + parcels.length + " parcels with the " + remote.length + " from " + label + "?" + warn + "\n\nMerge is safer. A backup of your current data is saved first.")) return;
       if (window.ParcelBackup) ParcelBackup.snapshotNow("Before replacing with " + label, "safety");
       parcels = JSON.parse(JSON.stringify(remote));
       if (data.meta && window.setParcelMeta) setParcelMeta(data.meta, true);
-      finish("🛟 Replaced with " + remote.length + " parcels");
+      finish("🛟 Replaced with " + remote.length + " parcels", data);
     }
   }
-  function finish(msg) {
+  function finish(msg, data) {
+    try { if (data && data.images && window.ParcelImages) ParcelImages.mergeIn(data.images); } catch (e) {}
     try { if (window.fixTrackingTails) fixTrackingTails(true); } catch (e) {}
     saveData(); renderAll(); if (window.ParcelBackup) ParcelBackup.render();
     showToast(msg, "success"); closeRestore();

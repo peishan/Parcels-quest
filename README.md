@@ -125,3 +125,9 @@ When you add a parcel, the **Start from a previous order** box at the top of the
 ## Lists that follow you between devices
 
 The upkeep names (a pet, a family member) and the NUJ estimator's short names (`g2g = glad2glow`) are saved in your synced data. When another device's lists arrive they are added to this device's lists, so nothing is lost. Editing a box on a device replaces what that device had, so a removed name stays removed there, though a device that still lists it can bring it back on the next sync.
+
+## Item pictures
+
+Each item can have a small picture: on the Add/Edit form choose **📷 Choose picture**. It is shrunk to a 112px square (a few KB) and saved against the *item*, so every order of the same item (same words, ignoring numbers and sizes) shows it: in the parcel list, the detail view, Customers & upkeep and the previous-order picker.
+
+Pictures stay in this browser and, with Gist sync on, are added to a separate `parcel_quest_images.json` file in your Gist. Syncing only adds pictures; it never replaces or removes one. They are included in the JSON export and added back by Restore. They are never part of this repository. Up to 600 pictures are kept.

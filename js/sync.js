@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   var M = window.ParcelModel;
-  var FILE = "parcel_quest_data.json";
+  var FILE = "parcel_quest_data.json", IMG_FILE = "parcel_quest_images.json";
   var DEBOUNCE_MS = parseInt((function () { try { return localStorage.getItem("parcelQuest_syncDelayMs"); } catch (e) { return ""; } })(), 10) || 8000;   // seconds after the last change; overridable for tests
   var st = { busy: false, rerun: false, timer: null, lastHash: "", syncing: false, error: "", last: 0 };
 
@@ -17,7 +17,8 @@
   var PP = window.ParcelParse;
   function logKey(l) { try { return PP.pickupLogKey(l); } catch (e) { return ""; } }
   function listsKey(l) { try { return window.sharedListsKey(l); } catch (e) { return ""; } }
-  function localHash() { return hash(M.canonList(parcels, getTombstones()) + "|" + logKey(window.getPickupLog && getPickupLog()) + "|" + listsKey(getParcelMeta().lists)); }
+  function imgSig(map) { try { return window.ParcelImages ? ParcelImages.signature(map) : ""; } catch (e) { return ""; } }
+  function localHash(noImages) { var h = hash(M.canonList(parcels, getTombstones()) + "|" + logKey(window.getPickupLog && getPickupLog()) + "|" + listsKey(getParcelMeta().lists)); return noImages ? h : h + "|" + imgSig(window.ParcelImages && ParcelImages.all()); }
   var fp = {};   // parcel key -> content fingerprint, to notice which parcels were edited (and stamp them)
 
   function headers(token) {
@@ -40,6 +41,13 @@
     if (!f) return Promise.resolve(null);
     if (f.truncated && f.raw_url) return fetch(f.raw_url).then(function (r) { return r.text(); });
     return Promise.resolve(f.content);
+  }
+
+  /** The pictures file in the Gist -> { key: dataURL } (empty when there is none or it can't be read). */
+  function readImages(files) {
+    var f = files && files[IMG_FILE]; if (!f || !window.ParcelImages) return Promise.resolve({});
+    var p = f.truncated && f.raw_url ? fetch(f.raw_url).then(function (r) { return r.text(); }) : Promise.resolve(f.content);
+    return p.then(function (t) { try { return ParcelImages.clean(JSON.parse(t)); } catch (e) { return {}; } }, function () { return {}; });
   }
 
   // ---------------------------------------------------------------- status line (More menu)
@@ -73,7 +81,9 @@
     st.busy = true; st.syncing = true; st.error = ""; renderStatus();
     clearTimeout(st.timer);
 
+    var gistFiles = null;
     return api("https://api.github.com/gists/" + c.id, {}, c.token).then(function (g) {
+      gistFiles = g.files || {};
       return remoteContent(g);
     }).then(function (text) {
       var remote = null;
@@ -99,24 +109,33 @@
         }
         if (added || updated || removed) { st.syncing = true; saveData(); renderAll(); }
       }
-      // 3) push if the Gist doesn't already match this device
-      // compare content only (not order, local ids or edit stamps), so devices don't keep re-uploading the same data
-      var remoteClean = remote && Array.isArray(remote.parcels) ? JSON.parse(JSON.stringify(remote.parcels)) : null;
-      if (remoteClean) M.sanitizeParcels(remoteClean);
-      var remoteHash = remoteClean ? hash(M.canonList(remoteClean, (remote.meta && remote.meta.deleted) || {}) + "|" + logKey(remote.meta && remote.meta.pickups) + "|" + listsKey(remote.meta && remote.meta.lists)) : "";
-      var mine = localHash();
-      var needPush = !remoteClean || remoteHash !== mine;
-      var done = function () {
-        st.last = Date.now(); st.lastHash = mine; lsSet("parcelQuest_lastSync", String(st.last));
-        if (manual || added || removed) {
-          var parts = [];
-          if (added) parts.push(added + " added"); if (removed) parts.push(removed + " removed"); if (updated) parts.push(updated + " updated");
-          showToast("☁️ Synced" + (parts.length ? ": " + parts.join(", ") : " — everything is up to date"), "success");
+      // 2b) pictures: add the Gist's pictures we don't have (never overwrite), and note whether the Gist is missing any of ours
+      return readImages(gistFiles).then(function (remoteImgs) {
+        // 3) push if the Gist doesn't already match this device
+        // compare content only (not order, local ids or edit stamps), so devices don't keep re-uploading the same data
+        var remoteClean = remote && Array.isArray(remote.parcels) ? JSON.parse(JSON.stringify(remote.parcels)) : null;
+        if (remoteClean) M.sanitizeParcels(remoteClean);
+        var remoteHash = remoteClean ? hash(M.canonList(remoteClean, (remote.meta && remote.meta.deleted) || {}) + "|" + logKey(remote.meta && remote.meta.pickups) + "|" + listsKey(remote.meta && remote.meta.lists)) : "";
+        var imgPush = false;
+        if (window.ParcelImages) {
+          var addedImgs = ParcelImages.mergeIn(remoteImgs), localImgs = ParcelImages.all();
+          imgPush = Object.keys(localImgs).some(function (k) { return !remoteImgs[k]; });
+          if (addedImgs) { try { renderAll(); } catch (e) {} }
         }
-      };
-      if (!needPush) { done(); return; }
-      var body = JSON.stringify({ files: (function () { var o = {}; o[FILE] = { content: JSON.stringify({ parcels: parcels, priceHistory: priceHistory, player: player, meta: getParcelMeta(), exportedAt: new Date().toISOString() }, null, 2) }; return o; })() });
-      return api("https://api.github.com/gists/" + c.id, { method: "PATCH", body: body, headers: { "content-type": "application/json" } }, c.token).then(done);
+        var mine = localHash();                                   // includes pictures: remembered so only real changes start a sync
+        var needPush = !remoteClean || remoteHash !== localHash(true) || imgPush;
+        var done = function () {
+          st.last = Date.now(); st.lastHash = mine; lsSet("parcelQuest_lastSync", String(st.last));
+          if (manual || added || removed) {
+            var parts = [];
+            if (added) parts.push(added + " added"); if (removed) parts.push(removed + " removed"); if (updated) parts.push(updated + " updated");
+            showToast("☁️ Synced" + (parts.length ? ": " + parts.join(", ") : " — everything is up to date"), "success");
+          }
+        };
+        if (!needPush) { done(); return; }
+        var body = JSON.stringify({ files: (function () { var o = {}; o[FILE] = { content: JSON.stringify({ parcels: parcels, priceHistory: priceHistory, player: player, meta: getParcelMeta(), exportedAt: new Date().toISOString() }, null, 2) }; if (window.ParcelImages && Object.keys(ParcelImages.all()).length) o[IMG_FILE] = { content: JSON.stringify(ParcelImages.all()) }; return o; })() });
+        return api("https://api.github.com/gists/" + c.id, { method: "PATCH", body: body, headers: { "content-type": "application/json" } }, c.token).then(done);
+      });
     }).catch(function (e) {
       st.error = e.message || "failed";
       if (manual) showToast("❌ Sync failed: " + st.error, "danger");
